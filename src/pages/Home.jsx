@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import { INDUSTRY_CHIPS, readCache, useApi, useLocal, writeCache } from '../api.js';
 import { Avatar, StoryRing, BellButton, BottomNavHome, Chips, ErrorNote, Laurel, Logo, ProfileAvatar, Skel, Verified } from '../components/ui.jsx';
+import LocationChip from '../components/LocationChip.jsx';
 import SearchBox from '../components/SearchBox.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 import BattleCard from '../components/BattleCard.jsx';
@@ -33,6 +34,7 @@ export default function Home() {
     <div className="page page--home">
       <header className="topbar">
         <Logo />
+        <div className="topbar__mid"><LocationChip /></div>
         <div className="topbar__right">
           <BellButton />
           <ProfileAvatar />

@@ -6,25 +6,7 @@ import { fanGet, fanPost, useFan } from '../fan.js';
 
 /* ---------- Logo: "starloop" wordmark, the "oo" drawn as an iridescent infinity loop with a sparkle ---------- */
 export function Logo() {
-  return (
-    <div className="logo logo--sl" role="img" aria-label="starloop">
-      <span className="logo__t">starl</span>
-      <svg className="logo__inf" viewBox="0 -30 124 86" aria-hidden>
-        <defs>
-          <linearGradient id="slInf" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#7c9dff" />
-            <stop offset=".42" stopColor="#c58bff" />
-            <stop offset=".72" stopColor="#ff8ec7" />
-            <stop offset="1" stopColor="#ffb07f" />
-          </linearGradient>
-        </defs>
-        <path d="M62 28C54 15 47 7 33 7a21 21 0 0 0 0 42c14 0 21-8 29-21s15-21 29-21a21 21 0 0 1 0 42c-14 0-21-8-29-21z"
-          fill="none" stroke="url(#slInf)" strokeWidth="13" strokeLinejoin="round" />
-        <path className="logo__spark" d="M62 -28c1.6 7.4 4.6 10.4 12 12-7.4 1.6-10.4 4.6-12 12-1.6-7.4-4.6-10.4-12-12 7.4-1.6 10.4-4.6 12-12z" />
-      </svg>
-      <span className="logo__t">p</span>
-    </div>
-  );
+  return <img className="logo-img" src="/logo.png" alt="starloop" width="1000" height="263" />;
 }
 
 /* ---------- Avatar with graceful fallback (initials) ---------- */
