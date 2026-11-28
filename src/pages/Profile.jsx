@@ -6,6 +6,7 @@ import { useLocal } from '../api.js';
 import { Avatar, BellButton, BottomNavHome, Logo } from '../components/ui.jsx';
 import SearchBox from '../components/SearchBox.jsx';
 import { AuthSheet } from './StarClub.jsx';
+import InviteCard from '../components/InviteCard.jsx';
 
 export default function Profile() {
   const [me, setMe] = useLocal('starloop:me', { name: '', favorite: null });
@@ -41,6 +42,7 @@ export default function Profile() {
           </>
         )}
       </div>
+      <InviteCard fan={fan} />
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
 
       <h2 className="sec-title">Following ({follows.length})</h2>

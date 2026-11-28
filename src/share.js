@@ -83,7 +83,25 @@ export async function drawCard(spec) {
   ctx.font = '600 40px Fredoka, sans-serif';
   if (spec.eyebrow) ctx.fillText(spec.eyebrow.toUpperCase(), W / 2, 330);
 
-  if (spec.image2) {
+  let y = 1140;
+  if (spec.photo) {
+    // FDFS selfie frame: the fan's own photo, large, inside a gradient frame
+    const photo = await loadImg(spec.photo);
+    const fx = 90, fy = 380, fw = W - 180, fh = 1060;
+    const fg = ctx.createLinearGradient(fx, fy, fx + fw, fy + fh);
+    GRAD.forEach((col, i) => fg.addColorStop(i / 3, col));
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.roundRect(fx - 16, fy - 16, fw + 32, fh + 32, 64); ctx.fill();
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 50); ctx.clip();
+    if (photo) {
+      const k = Math.max(fw / photo.width, fh / photo.height);
+      ctx.drawImage(photo, fx + (fw - photo.width * k) / 2, fy + (fh - photo.height * k) / 2, photo.width * k, photo.height * k);
+    }
+    ctx.restore();
+    if (img) circleImage(ctx, img, fx + fw - 90, fy + fh - 90, 80);
+    y = 1470;
+  } else if (spec.image2) {
     circleImage(ctx, img, 300, 680, 190);
     circleImage(ctx, img2, 780, 680, 190);
     ctx.fillStyle = '#111'; ctx.font = '700 84px Fredoka, sans-serif';
@@ -92,7 +110,6 @@ export async function drawCard(spec) {
     circleImage(ctx, img, W / 2, 700, 280);
   }
 
-  let y = 1140;
   if (spec.big) {
     const g = ctx.createLinearGradient(200, 0, 880, 0);
     GRAD.forEach((col, i) => g.addColorStop(i / 3, col));

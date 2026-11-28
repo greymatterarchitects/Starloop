@@ -11,6 +11,11 @@ function setSession(s) {
   else localStorage.removeItem(KEY);
   listeners.forEach((l) => l(s));
 }
+// Invite links land on /?ref=<fan id>; keep the code until this visitor signs up.
+{
+  const ref = new URLSearchParams(location.search).get('ref');
+  if (ref && /^[a-f0-9]{16}$/.test(ref) && !session) localStorage.setItem('starloop:ref', ref);
+}
 window.addEventListener('storage', (e) => { if (e.key === KEY) { session = read(); listeners.forEach((l) => l(session)); } });
 
 export function authHeaders() {
@@ -36,7 +41,8 @@ export function useFan() {
   const [s, set] = useState(session);
   useEffect(() => { listeners.add(set); return () => listeners.delete(set); }, []);
   const signup = useCallback(async (email, password, name) => {
-    const r = await fanPost('/api/fans/auth/signup', { email, password, name });
+    const r = await fanPost('/api/fans/auth/signup', { email, password, name, ref: localStorage.getItem('starloop:ref') || undefined });
+    localStorage.removeItem('starloop:ref');
     setSession({ token: r.token, user: r.user });
   }, []);
   const login = useCallback(async (email, password) => {

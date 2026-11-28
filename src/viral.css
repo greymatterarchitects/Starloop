@@ -47,3 +47,24 @@
 .bday-strip__item { flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; text-align: center; }
 .bday-strip__item b { font: 600 11.5px var(--sans); color: var(--ink); max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bday-strip__item small { font: 500 10.5px var(--sans); color: #b06ad8; }
+
+/* ---------- FDFS kit ---------- */
+.fdfs { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.fdfs__count { display: inline-flex; align-items: center; gap: 5px; font: 600 11.5px var(--sans); color: #8a4fc0; }
+.fdfs__actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.fdfs__actions .share-chip { padding: 6px 11px; font-size: 11.5px; }
+
+/* ---------- invites ---------- */
+.invite { margin: 14px 0; padding: 14px; border-radius: 22px; border: 1px solid var(--glass-line); background: var(--glass-strong); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); display: flex; flex-direction: column; gap: 10px; }
+.invite header { display: flex; justify-content: space-between; align-items: center; }
+.invite header b { display: inline-flex; align-items: center; gap: 6px; font: 700 15px var(--round); color: var(--ink); }
+.invite header svg { color: #b06ad8; }
+.invite__tier { padding: 4px 10px; border-radius: 99px; font: 700 11.5px var(--sans); color: #fff; background: linear-gradient(90deg, #7c9dff, #d08bff 45%, #ff8ec7 72%, #ffb07f); }
+.invite__ladder { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.invite__ladder span { display: flex; flex-direction: column; align-items: center; padding: 7px 4px; border-radius: 14px; background: rgba(120, 90, 160, 0.08); font: 600 11.5px var(--sans); color: #8b7d99; }
+.invite__ladder span small { font-weight: 500; font-size: 10px; }
+.invite__ladder span.is-on { background: #fff; color: var(--ink); box-shadow: 0 4px 12px -6px rgba(120, 60, 180, 0.4); }
+.invite__note { font: 500 11.5px var(--sans); color: #6a5b7a; }
+.invite .club-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
+.release .fdfs__count { color: #dcc2ff; }
+.release .fdfs .share-chip { background: rgba(255, 255, 255, 0.92); border-color: transparent; color: #2a0d1f; }

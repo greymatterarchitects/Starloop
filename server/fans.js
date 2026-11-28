@@ -175,6 +175,9 @@ function badgesFor(uid) {
   if (comments >= 10) list.push({ id: 'voice', label: 'Voice of the Club', icon: 'message' });
   if (topFan) list.push({ id: 'top-fan', label: 'Top Fan', icon: 'crown' });
   if (Object.values(db.campaigns).some((c) => c.kind === 'birthday' && c.entries[uid] && Object.keys(c.entries).length >= c.goal)) list.push({ id: 'birthday-squad', label: 'Birthday Squad', icon: 'cake' });
+  const tier = inviteStats(uid).tier;
+  if (tier !== 'Fan') list.push({ id: 'tier', label: tier, icon: 'users' });
+  if (Object.values(db.checkins).some((c) => c.fans[uid]?.fdfs)) list.push({ id: 'fdfs', label: 'FDFS Gang', icon: 'ticket' });
   if (myPosts.some((p) => p.kind === 'art' && isFeaturedArt(p))) list.push({ id: 'featured-artist', label: 'Featured Artist', icon: 'palette' });
   return list;
 }
@@ -219,7 +222,9 @@ fanRouter.post('/auth/signup', route((req) => {
   need(pw.length >= 8, 'Password must be at least 8 characters');
   need(name.length >= 2, 'Pick a display name (2+ characters)');
   const id = newId();
-  db.users[id] = { id, email, pass: hashPassword(pw), name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now() };
+  const ref = clean(req.body?.ref, 20);
+  db.users[id] = { id, email, pass: hashPassword(pw), name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null };
+  if (db.users[ref]) notify(ref, 'invite', `${name} joined StarLoop from your invite`, `/fan/${id}`, id);
   const token = newSession(id);
   save();
   return { token, user: publicUser(db.users[id]) };
@@ -405,6 +410,7 @@ fanRouter.get('/club/:starId/release', route(async (req) => {
     film,
     going: fans.filter((f) => f.status === 'going').length,
     watched: fans.filter((f) => f.status === 'watched').length,
+    fdfs: fans.filter((f) => f.fdfs).length,
     rating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
     ratings: ratings.length,
     mine,
@@ -425,7 +431,10 @@ fanRouter.post('/club/:starId/release/:filmQid', route(async (req) => {
   else {
     const r = status === 'watched' && rating ? Math.round(Number(rating)) : null;
     if (r !== null) need(r >= 1 && r <= 5, 'Rating must be 1–5');
-    c.fans[uid] = { status, rating: r, at: now() };
+    // FDFS = marked "going" before release, or "watched" on the release day itself (India time).
+    const today = new Date(Date.now() + IST).toISOString().slice(0, 10);
+    const fdfs = !!film.date && ((status === 'going' && today <= film.date) || (status === 'watched' && today === film.date) || !!c.fans[uid]?.fdfs);
+    c.fans[uid] = { status, rating: r, at: now(), fdfs };
   }
   rankAlerts(starId, star.name);
   save();
@@ -657,6 +666,32 @@ fanRouter.post('/club/:starId/birthday', route(async (req) => {
   joinCampaign(b.campaign, uid, text, req.body?.city);
   rankAlerts(star.id, star.name);
   return campaignView(b.campaign, uid);
+}));
+
+/* ----- invites & fan tiers -----
+   An invite only counts once the new fan does something real (joins/follows a club, votes, posts,
+   wishes or checks in), so throwaway sign-ups don't climb the tiers. */
+const TIERS = [[0, 'Fan'], [1, 'Bronze Fan'], [3, 'Silver Fan'], [10, 'Gold Fan'], [25, 'Platinum Fan']];
+function isActiveFan(uid) {
+  return Object.values(db.clubs).some((c) => c.members.includes(uid))
+    || Object.values(db.starFollows).some((l) => l.some((f) => (f.id || f) === uid))
+    || Object.values(db.battles).some((b) => b.votes[uid])
+    || Object.values(db.cityVotes || {}).some((v) => v[uid])
+    || Object.values(db.campaigns || {}).some((c) => c.entries[uid])
+    || Object.values(db.checkins).some((c) => c.fans[uid])
+    || db.posts.some((p) => p.userId === uid);
+}
+function inviteStats(uid) {
+  const invited = Object.values(db.users).filter((u) => u.invitedBy === uid);
+  const active = invited.filter((u) => isActiveFan(u.id)).length;
+  const i = TIERS.reduce((k, [min], j) => (active >= min ? j : k), 0);
+  const next = TIERS[i + 1] || null;
+  return { invited: invited.length, active, tier: TIERS[i][1], next: next ? { tier: next[1], need: next[0] - active } : null };
+}
+
+fanRouter.get('/invites', route((req) => {
+  const uid = authed(req);
+  return { code: uid, by: db.users[uid].name, ...inviteStats(uid) };
 }));
 
 /* ----- city battles: which city backs a star the most (one city per fan per star) ----- */

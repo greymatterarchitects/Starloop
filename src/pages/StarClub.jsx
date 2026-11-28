@@ -104,7 +104,7 @@ export default function StarClub() {
         )}
 
         <div className="club-tools">
-          <ReleaseCard starId={id} fan={fan} act={act} onParty={() => nav(`/party/${enc(id)}`)} />
+          <ReleaseCard starId={id} star={s} fan={fan} act={act} onParty={() => nav(`/party/${enc(id)}`)} />
           <button className="quiz-cta" onClick={() => setQuiz(true)}>
             <span className="quiz-cta__icon"><Brain size={20} /></span>
             <span><b>Daily fan quiz</b><small>5 questions · +2 pts each</small></span>
@@ -198,11 +198,13 @@ function useCountdown(date) {
   return { d, h, m, s: sec };
 }
 
-function ReleaseCard({ starId, fan, act, onParty }) {
+function ReleaseCard({ starId, star, fan, act, onParty }) {
   const [rel, load] = useFanData(`/api/fans/club/${enc(starId)}/release`, [fan.id]);
   const film = rel?.film;
   const cd = useCountdown(film?.date);
   const [pickRating, setPickRating] = useState(false);
+  const [fdfsShare, setFdfsShare] = useState(null); // null | { photo? }
+  const selfie = useRef(null);
   const released = film && film.date && !cd;
   const mine = rel?.mine;
   const check = (status, rating) => act(async () => { await fanPost(`/api/fans/club/${enc(starId)}/release/${film.qid}`, { status, rating }); await load(); setPickRating(false); });
@@ -229,6 +231,29 @@ function ReleaseCard({ starId, fan, act, onParty }) {
           <button className={mine?.status === 'going' ? 'is-on' : ''} onClick={() => check(mine?.status === 'going' ? 'none' : 'going')}>{mine?.status === 'going' ? <><Check size={13} /> Going</> : 'I’m going'}</button>
           {(released || !film.date) && <button className={mine?.status === 'watched' ? 'is-on' : ''} onClick={() => setPickRating((v) => !v)}>{mine?.status === 'watched' ? <><Check size={13} /> Watched {mine.rating ? `· ${mine.rating}★` : ''}</> : 'Watched it'}</button>}
         </div>
+        {film.date && (
+          <div className="fdfs">
+            <span className="fdfs__count"><Ticket size={12} /> {rel.fdfs || 0} in the FDFS gang</span>
+            <div className="fdfs__actions">
+              {mine?.status === 'going' && !released && <button type="button" className="share-chip" onClick={() => setFdfsShare({})}><Share2 size={13} /> I'm going FDFS</button>}
+              <button type="button" className="share-chip" onClick={() => selfie.current.click()}><Camera size={13} /> Theatre selfie frame</button>
+            </div>
+            <input ref={selfie} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setFdfsShare({ photo: await readImage(f, 1600) }); }} />
+          </div>
+        )}
+        {fdfsShare && star && (
+          <Suspense fallback={null}>
+            <ShareSheet
+              onClose={() => setFdfsShare(null)}
+              filename={`starloop-fdfs-${film.qid}.png`}
+              card={fdfsShare.photo
+                ? { eyebrow: released ? 'First day first show' : 'FDFS loading', photo: fdfsShare.photo, image: star.image, title: film.title, sub: `${star.name} · ${new Date(film.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}`, footer: 'FDFS gang on StarLoop' }
+                : { eyebrow: 'Going FDFS', image: film.poster || star.image, big: cd ? `${cd.d}d` : undefined, title: `I'm going first day first show for ${film.title}`, sub: `${rel.going} fans are going. Join the FDFS gang!`, footer: 'Count down on StarLoop' }}
+              text={fdfsShare.photo ? `FDFS for ${film.title}! 🎬` : `Going FDFS for ${film.title}${cd ? ` in ${cd.d} days` : ''}! Who's coming?`}
+              url={shareLink('fdfs', star.id, { film: film.title })}
+            />
+          </Suspense>
+        )}
         {released && <button className="release__party" onClick={onParty}><PartyPopper size={14} /> Join the watch party</button>}
         {!released && film.date && <small className="release__partynote"><PartyPopper size={11} /> Watch party opens on release day</small>}
         {pickRating && (
