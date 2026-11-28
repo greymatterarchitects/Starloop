@@ -1,0 +1,139 @@
+/* Shared building blocks for everything fans post outside the app:
+   - drawCard(): 1080×1920 story card drawn on the fan's own device (canvas, no server cost)
+   - shareLink(): /s/... URL whose WhatsApp/Instagram preview shows a rich image
+   - shareOut(): native share sheet with the card attached, or WhatsApp as a fallback */
+
+const GRAD = ['#7c9dff', '#d08bff', '#ff8ec7', '#ffb07f'];
+
+export function shareLink(kind, id = '', params = {}) {
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '')).toString();
+  return `${location.origin}/s/${kind}/${encodeURIComponent(id || '_')}${qs ? `?${qs}` : ''}`;
+}
+
+export const whatsappUrl = (text, url) => `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`;
+
+const loadImg = (src) => new Promise((resolve) => {
+  if (!src) return resolve(null);
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => resolve(img);
+  img.onerror = () => resolve(null);
+  img.src = src;
+});
+
+function wrapText(ctx, text, maxW, maxLines) {
+  const words = String(text || '').split(/\s+/), lines = [];
+  let line = '';
+  for (const w of words) {
+    const t = line ? `${line} ${w}` : w;
+    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t;
+  }
+  if (line) lines.push(line);
+  return lines.slice(0, maxLines);
+}
+
+function circleImage(ctx, img, cx, cy, r, ring = true) {
+  if (ring) {
+    const g = ctx.createLinearGradient(cx - r, cy, cx + r, cy);
+    GRAD.forEach((c, i) => g.addColorStop(i / 3, c));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, r + 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.arc(cx, cy, r + 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+  if (img) {
+    const k = Math.max((2 * r) / img.width, (2 * r) / img.height);
+    const w = img.width * k, h = img.height * k;
+    ctx.drawImage(img, cx - w / 2, cy - r - Math.max(0, (h - 2 * r) * 0.15), w, h);
+  } else {
+    ctx.fillStyle = '#efe6ff'; ctx.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+  }
+  ctx.restore();
+}
+
+/**
+ * Draw a story-sized share card.
+ * spec: { eyebrow, big, title, sub, image, image2, vs, footer }
+ *  - image only → one big circle portrait; image + image2 → two portraits with "VS"
+ */
+export async function drawCard(spec) {
+  const W = 1080, H = 1920;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  await Promise.all(['700 80px Fredoka', '600 40px Fredoka'].map((f) => document.fonts?.load?.(f).catch(() => {})));
+  const [img, img2, logo] = await Promise.all([loadImg(spec.image), loadImg(spec.image2), loadImg('/logo.png')]);
+
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#eef0ff'); bg.addColorStop(0.5, '#f8eefe'); bg.addColorStop(1, '#ffeef3');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  // soft glow blobs, same feel as the app background
+  [[180, 300, '#c9d4ff'], [920, 620, '#f6c9ff'], [300, 1600, '#ffd3e4'], [900, 1700, '#ffe0cc']].forEach(([x, y, col]) => {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 420);
+    g.addColorStop(0, col); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  });
+
+  if (logo) { const h = 92, w = (logo.width / logo.height) * h; ctx.drawImage(logo, (W - w) / 2, 120, w, h); }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#6a5b7a';
+  ctx.font = '600 40px Fredoka, sans-serif';
+  if (spec.eyebrow) ctx.fillText(spec.eyebrow.toUpperCase(), W / 2, 330);
+
+  if (spec.image2) {
+    circleImage(ctx, img, 300, 680, 190);
+    circleImage(ctx, img2, 780, 680, 190);
+    ctx.fillStyle = '#111'; ctx.font = '700 84px Fredoka, sans-serif';
+    ctx.fillText(spec.vs || 'VS', W / 2, 710);
+  } else {
+    circleImage(ctx, img, W / 2, 700, 280);
+  }
+
+  let y = 1140;
+  if (spec.big) {
+    const g = ctx.createLinearGradient(200, 0, 880, 0);
+    GRAD.forEach((col, i) => g.addColorStop(i / 3, col));
+    ctx.fillStyle = g; ctx.font = '700 190px Fredoka, sans-serif';
+    ctx.fillText(spec.big, W / 2, y + 60); y += 160;
+  }
+  ctx.fillStyle = '#111'; ctx.font = '700 76px Fredoka, sans-serif';
+  for (const l of wrapText(ctx, spec.title, 900, 3)) { ctx.fillText(l, W / 2, y + 60); y += 92; }
+  ctx.fillStyle = '#5b4d6b'; ctx.font = '500 42px Fredoka, sans-serif';
+  for (const l of wrapText(ctx, spec.sub, 880, 3)) { ctx.fillText(l, W / 2, y + 60); y += 58; }
+
+  // footer pill
+  ctx.font = '600 40px Fredoka, sans-serif';
+  const foot = spec.footer || 'Join me on StarLoop';
+  const fw = ctx.measureText(foot).width + 120;
+  const fx = (W - fw) / 2, fy = H - 230;
+  const pg = ctx.createLinearGradient(fx, 0, fx + fw, 0);
+  GRAD.forEach((col, i) => pg.addColorStop(i / 3, col));
+  ctx.fillStyle = pg;
+  ctx.beginPath(); ctx.roundRect(fx, fy, fw, 100, 50); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.fillText(foot, W / 2, fy + 64);
+
+  return new Promise((resolve) => c.toBlob((b) => resolve(b), 'image/png'));
+}
+
+/** Native share with the card image when the device supports it; otherwise WhatsApp link. */
+export async function shareOut({ blob, text, url, filename = 'starloop.png' }) {
+  const file = blob ? new File([blob], filename, { type: 'image/png' }) : null;
+  if (file && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], text: `${text}\n${url}` }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'cancelled'; }
+  } else if (navigator.share) {
+    try { await navigator.share({ text, url }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return 'cancelled'; }
+  }
+  window.open(whatsappUrl(text, url), '_blank', 'noopener');
+  return 'whatsapp';
+}
+
+export function downloadBlob(blob, filename = 'starloop.png') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}

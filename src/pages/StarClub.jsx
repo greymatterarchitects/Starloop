@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Brain, CalendarClock, Camera, Check, Clapperboard, Megaphone, MessageCircle, Palette, PartyPopper, Plus, Star, Ticket, Trophy, Users, X } from 'lucide-react';
+import { ArrowLeft, Brain, CalendarClock, Camera, Check, Clapperboard, Megaphone, MessageCircle, Palette, PartyPopper, Plus, Share2, Star, Ticket, Trophy, Users, X } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
 import { fanGet, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, ErrorNote, Skel, Verified } from '../components/ui.jsx';
 import { useStory } from '../components/StoryViewer.jsx';
 import FeedCard from '../components/FeedCard.jsx';
+import { shareLink } from '../share.js';
+const ShareSheet = lazy(() => import('../components/ShareSheet.jsx'));
 
 const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : String(n));
 const enc = encodeURIComponent;
@@ -33,6 +35,7 @@ export default function StarClub() {
   const [quiz, setQuiz] = useState(false);
   const [need, setNeed] = useState(null);
   const [err, setErr] = useState('');
+  const [sharing, setSharing] = useState(false);
 
   const meta = s ? { starName: s.name, starImage: s.image } : {};
   const act = async (fn) => {
@@ -77,8 +80,26 @@ export default function StarClub() {
           <button className={`club-btn club-btn--primary ${club?.following ? 'is-on' : ''}`} onClick={toggleFollow}>{club?.following ? 'Following' : 'Follow'}</button>
           <button className={`club-btn ${club?.joined ? 'is-on' : ''}`} onClick={toggleJoin}>{club?.joined ? 'Joined ✓' : 'Join Club'}</button>
         </div>
+        {s && (
+          <button type="button" className="share-chip club-share" onClick={() => setSharing(true)}>
+            <Share2 size={14} /> {club?.myRank ? `Share my #${club.myRank} fan card` : 'Share fan card'}
+          </button>
+        )}
         {err && <p className="error-note">{err}</p>}
         <ErrorNote error={star.error} />
+        {sharing && s && (
+          <Suspense fallback={null}>
+            <ShareSheet
+              onClose={() => setSharing(false)}
+              filename={`starloop-${s.id}.png`}
+              card={club?.myRank
+                ? { eyebrow: `${s.name} Top Fans`, image: s.image, big: `#${club.myRank}`, title: `I'm ${s.name}'s #${club.myRank} fan`, sub: `${club.myPoints} fan points · ${compact(club.members)} club members`, footer: 'Beat my rank on StarLoop' }
+                : { eyebrow: 'Fan club', image: s.image, title: `I'm a proud ${s.name} fan`, sub: club?.members ? `Join ${compact(club.members)} fans in the club` : 'Be one of the first fans in the club', footer: 'Join me on StarLoop' }}
+              text={club?.myRank ? `I'm ${s.name}'s #${club.myRank} fan on StarLoop! Can you beat me?` : `Join ${s.name}'s fan club on StarLoop!`}
+              url={shareLink(club?.myRank ? 'fan' : 'star', s.id, club?.myRank ? { rank: club.myRank } : {})}
+            />
+          </Suspense>
+        )}
 
         <div className="club-tools">
           <ReleaseCard starId={id} fan={fan} act={act} onParty={() => nav(`/party/${enc(id)}`)} />

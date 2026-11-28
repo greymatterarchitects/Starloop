@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Swords, Trophy } from 'lucide-react';
+import { Share2, Swords, Trophy } from 'lucide-react';
+import { shareLink } from '../share.js';
+const ShareSheet = lazy(() => import('./ShareSheet.jsx'));
 import { fanGet, fanPost } from '../fan.js';
 import { Avatar, Skel } from './ui.jsx';
 
@@ -15,6 +17,7 @@ const left = (iso) => {
 export default function BattleCard({ industry, fan, requireFan }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
+  const [sharing, setSharing] = useState(false);
   const load = useCallback(() => fanGet(`/api/fans/battle?industry=${industry}`).then(setData).catch((e) => setErr(e.message)), [industry, fan.id]);
   useEffect(() => { setData(null); load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
   const b = data?.current;
@@ -57,6 +60,18 @@ export default function BattleCard({ industry, fan, requireFan }) {
       </div>
       <p className="battle__note">One vote per fan. Votes from a star’s Top 10 fans count double.</p>
       {err && <p className="error-note">{err}</p>}
+      <button type="button" className="share-chip battle__share" onClick={() => setSharing(true)}><Share2 size={14} /> Rally fans to vote</button>
+      {sharing && (
+        <Suspense fallback={null}>
+          <ShareSheet
+            onClose={() => setSharing(false)}
+            filename={`starloop-battle-${b.week}.png`}
+            card={{ eyebrow: 'Star vs Star battle', image: b.a.image, image2: b.b.image, big: `${pa}% – ${100 - pa}%`, title: `${b.a.name} vs ${b.b.name}`, sub: b.myVote ? `I voted for ${b[b.myVote].name}. ${left(b.endsAt)} to vote!` : `${left(b.endsAt)}. Who are you backing?`, footer: 'Vote on StarLoop' }}
+            text={b.myVote ? `I voted for ${b[b.myVote].name} in ${b.a.name} vs ${b.b.name}! Add your vote on StarLoop:` : `${b.a.name} vs ${b.b.name}: who wins this week? Vote on StarLoop:`}
+            url={shareLink('battle', (b.myVote ? b[b.myVote] : b.a).id, { vs: (b.myVote === 'b' ? b.a : b.b).name })}
+          />
+        </Suspense>
+      )}
       {lastWinner && <p className="battle__last"><Trophy size={13} /> Last week’s champion: <Link to={`/star/${enc(lastWinner.id)}`}>{lastWinner.name}</Link></p>}
     </section>
   );

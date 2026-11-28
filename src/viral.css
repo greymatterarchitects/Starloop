@@ -1,0 +1,15 @@
+/* ==========================================================================
+   VIRAL — share cards, campaigns, invites, FDFS kit
+   ========================================================================== */
+.share-sheet__preview { display: grid; place-items: center; background: #f6f1fb; border-radius: 18px; padding: 10px; }
+.share-sheet__preview img { height: 46vh; max-height: 420px; width: auto; border-radius: 14px; box-shadow: 0 10px 30px -12px rgba(60, 40, 120, 0.45); }
+.share-sheet__loading { height: 46vh; max-height: 420px; display: grid; place-items: center; color: #6a5b7a; font: 500 13px var(--sans); }
+.share-sheet__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.share-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 46px; border-radius: 14px; border: 1px solid #ece2f5; background: #fff; font: 600 13.5px var(--sans); color: var(--ink); text-decoration: none; cursor: pointer; }
+.share-btn:disabled { opacity: 0.5; }
+.share-btn--wa { background: #25d366; border-color: #25d366; color: #fff; }
+.share-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--glass-line); background: var(--glass); font: 600 12.5px var(--sans); color: var(--ink); cursor: pointer; }
+.share-chip svg { color: #b06ad8; }
+.club-share { margin: 10px auto 0; }
+.battle__share { margin: 10px auto 0; display: flex; }
+.sheet--top { z-index: 300; }
