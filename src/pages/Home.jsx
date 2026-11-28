@@ -8,6 +8,7 @@ import SearchBox from '../components/SearchBox.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 import BattleCard from '../components/BattleCard.jsx';
 import TrendTiles from '../components/TrendTiles.jsx';
+import { BirthdayStrip } from '../components/BirthdayWall.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import { fanGet, useFan } from '../fan.js';
 
@@ -56,6 +57,7 @@ export default function Home() {
       <Chips items={INDUSTRY_CHIPS} value={industry} onChange={setIndustry} />
 
       <TrendTiles stars={list.slice(0, 8)} />
+      <BirthdayStrip industry={industry} />
 
       <section className="card trending">
         <div className="trending__head">

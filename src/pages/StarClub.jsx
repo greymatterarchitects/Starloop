@@ -7,6 +7,8 @@ import { Avatar, BottomNavHome, ErrorNote, Skel, Verified } from '../components/
 import { useStory } from '../components/StoryViewer.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 import { shareLink } from '../share.js';
+import CityBattle from '../components/CityBattle.jsx';
+import BirthdayWall from '../components/BirthdayWall.jsx';
 const ShareSheet = lazy(() => import('../components/ShareSheet.jsx'));
 
 const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : String(n));
@@ -108,6 +110,8 @@ export default function StarClub() {
             <span><b>Daily fan quiz</b><small>5 questions · +2 pts each</small></span>
           </button>
         </div>
+        {s && <BirthdayWall star={s} fan={fan} act={act} />}
+        {s && <CityBattle star={s} fan={fan} act={act} />}
 
         {club?.artTop?.length > 0 && (
           <>

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Palette, Brain, Camera, Crown, LogOut, Megaphone, MessageCircle, MessagesSquare, PenLine, Pencil, Ticket, Trophy } from 'lucide-react';
+import { ArrowLeft, Palette, Brain, Camera, Crown, LogOut, Megaphone, MessageCircle, MessagesSquare, PenLine, Pencil, Ticket, Trophy , Cake, Flag, UsersRound } from 'lucide-react';
 import { fanGet, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, Skel } from '../components/ui.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 
-const BADGE_ICONS = { palette: Palette, pen: PenLine, ticket: Ticket, megaphone: Megaphone, brain: Brain, message: MessagesSquare, crown: Crown };
+const BADGE_ICONS = { palette: Palette, pen: PenLine, ticket: Ticket, megaphone: Megaphone, brain: Brain, message: MessagesSquare, crown: Crown, cake: Cake, flag: Flag, users: UsersRound };
 
 export default function FanProfile() {
   const { id } = useParams();

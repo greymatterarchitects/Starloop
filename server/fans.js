@@ -9,14 +9,14 @@ import { DATA_DIR } from './paths.js';
 import { redis, storageKind } from './storage.js';
 import { findStar, industryStars, allStars } from './wiki.js';
 import { news } from './news.js';
-import { dailyQuiz, nextRelease } from './facts.js';
+import { birthdays, dailyQuiz, daysToBirthday, nextRelease, starFacts } from './facts.js';
 
 const DIR = DATA_DIR;
 const FILE = path.join(DIR, 'db.json');
 export const UPLOADS = path.join(DIR, 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
 
-const empty = () => ({ users: {}, sessions: {}, clubs: {}, starFollows: {}, fanFollows: {}, posts: [], checkins: {}, quiz: {}, notifications: [], bestRank: {}, battles: {}, dms: {}, dmRead: {} });
+const empty = () => ({ users: {}, sessions: {}, clubs: {}, starFollows: {}, fanFollows: {}, posts: [], checkins: {}, quiz: {}, notifications: [], bestRank: {}, battles: {}, dms: {}, dmRead: {}, campaigns: {}, cityVotes: {} });
 let db = empty();
 if (!redis) { try { db = { ...empty(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { db = empty(); } }
 console.log(`Fan data storage: ${storageKind}`);
@@ -47,7 +47,7 @@ const save = () => {
   fs.renameSync(`${FILE}.tmp`, FILE);
 };
 
-const POINTS = { post: 5, campaign: 8, comment: 2, share: 1, like: 1, join: 1, backed: 3, going: 1, watched: 2, quiz: 2 };
+const POINTS = { post: 5, campaign: 8, comment: 2, share: 1, like: 1, join: 1, backed: 3, going: 1, watched: 2, quiz: 2, wish: 2, city: 1 };
 const newId = () => crypto.randomBytes(8).toString('hex');
 const clean = (s, n) => String(s ?? '').trim().slice(0, n);
 const starKey = (s) => clean(s, 200);
@@ -143,6 +143,8 @@ function fanScores(star) {
     Object.entries(c.fans).forEach(([uid, f]) => add(uid, f.status));
   }
   Object.entries(db.quiz[star] || {}).forEach(([uid, days]) => Object.values(days).forEach((d) => add(uid, 'quiz', d.correct)));
+  Object.values(db.campaigns || {}).filter((c) => c.starId === star).forEach((c) => Object.keys(c.entries).forEach((uid) => add(uid, 'wish')));
+  Object.keys(db.cityVotes?.[star] || {}).forEach((uid) => add(uid, 'city'));
   return [...scores].map(([uid, s]) => ({ user: publicUser(db.users[uid]), ...s })).sort((a, b) => b.points - a.points);
 }
 
@@ -172,6 +174,7 @@ function badgesFor(uid) {
   if (perfect >= 3) list.push({ id: 'quiz-master', label: 'Quiz Master', icon: 'brain' });
   if (comments >= 10) list.push({ id: 'voice', label: 'Voice of the Club', icon: 'message' });
   if (topFan) list.push({ id: 'top-fan', label: 'Top Fan', icon: 'crown' });
+  if (Object.values(db.campaigns).some((c) => c.kind === 'birthday' && c.entries[uid] && Object.keys(c.entries).length >= c.goal)) list.push({ id: 'birthday-squad', label: 'Birthday Squad', icon: 'cake' });
   if (myPosts.some((p) => p.kind === 'art' && isFeaturedArt(p))) list.push({ id: 'featured-artist', label: 'Featured Artist', icon: 'palette' });
   return list;
 }
@@ -585,6 +588,101 @@ fanRouter.post('/battle/vote', route(async (req) => {
   b.votes[uid] = { pick, weight: isTopFan ? 2 : 1, at: now() };
   save();
   return battleView(b, uid);
+}));
+
+/* ---------- campaign engine: goal + countdown + wall, shared by birthday drives and FDFS ---------- */
+// db.campaigns[key] = { kind, starId, starName, title, goal, endsAt, entries: { uid: { text, at } } }
+const CAMPAIGN_GOAL = { birthday: 100, fdfs: 50 };
+function campaign(key, init) {
+  if (!db.campaigns[key] && init) { db.campaigns[key] = { ...init, entries: {} }; save(); }
+  return db.campaigns[key] || null;
+}
+const campaignView = (c, viewer) => c && ({
+  key: c.key, kind: c.kind, starId: c.starId, starName: c.starName, title: c.title, goal: c.goal, endsAt: c.endsAt,
+  count: Object.keys(c.entries).length, reached: Object.keys(c.entries).length >= c.goal,
+  joined: !!viewer && !!c.entries[viewer],
+  wall: Object.entries(c.entries).sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, 30)
+    .map(([uid, e]) => ({ user: publicUser(db.users[uid]), text: e.text, city: e.city || null, at: e.at })).filter((e) => e.user),
+});
+function joinCampaign(c, uid, text, city) {
+  need(c, 'Campaign not found', 404);
+  need(!c.endsAt || new Date(c.endsAt) > new Date(), 'This campaign has ended');
+  const before = Object.keys(c.entries).length;
+  c.entries[uid] = { text: clean(text, 140), city: clean(city, 40) || null, at: c.entries[uid]?.at || now() };
+  if (before < c.goal && Object.keys(c.entries).length >= c.goal) {
+    Object.keys(c.entries).forEach((id) => notify(id, 'goal', `Goal reached! ${c.goal} fans joined ${c.title}`, `/star/${encodeURIComponent(c.starId)}`));
+  }
+  save();
+}
+
+/* ----- birthday drives (a wish wall opens 14 days before and closes the day after) ----- */
+const BDAY_OPEN = Number(process.env.STARLOOP_BDAY_OPEN) || 14; // env override for testing
+async function birthdayCampaign(star) {
+  const birth = (await starFacts(star).catch(() => ({}))).birth;
+  if (!birth) return { birth: null, days: null, campaign: null };
+  const days = daysToBirthday(birth);
+  const open = days <= BDAY_OPEN;
+  const year = new Date(Date.now() + IST + days * 864e5).getUTCFullYear();
+  const key = `bday:${star.id}:${year}`;
+  const endsAt = new Date(Date.now() + (days + 2) * 864e5).toISOString().slice(0, 10) + 'T00:00:00+05:30';
+  const c = open ? campaign(key, { key, kind: 'birthday', starId: star.id, starName: star.name, title: `${star.name}'s birthday wish wall`, goal: CAMPAIGN_GOAL.birthday, endsAt }) : db.campaigns[key] || null;
+  return { birth, days, age: Number(String(year)) - Number(birth.slice(0, 4)), campaign: c };
+}
+
+fanRouter.get('/birthdays', route(async (req) => {
+  const list = (await industryStars(BATTLE_INDUSTRIES.includes(req.query.industry) ? req.query.industry : 'tollywood', 'global')).slice(0, 40);
+  const dates = await birthdays(list).catch(() => ({}));
+  return list.filter((s) => dates[s.id]).map((s) => {
+    const days = daysToBirthday(dates[s.id]);
+    const c = db.campaigns[`bday:${s.id}:${new Date(Date.now() + IST + days * 864e5).getUTCFullYear()}`];
+    return { id: s.id, name: s.name, image: s.image, birth: dates[s.id], days, wishes: c ? Object.keys(c.entries).length : 0 };
+  }).filter((s) => s.days <= 30).sort((a, b) => a.days - b.days).slice(0, 12);
+}));
+
+fanRouter.get('/club/:starId/birthday', route(async (req) => {
+  const star = await findStar(starKey(req.params.starId));
+  need(star, 'Unknown star', 404);
+  const b = await birthdayCampaign(star);
+  return { birth: b.birth, days: b.days, age: b.age ?? null, open: b.days !== null && b.days <= BDAY_OPEN, campaign: campaignView(b.campaign, req.uid) };
+}));
+
+fanRouter.post('/club/:starId/birthday', route(async (req) => {
+  const uid = authed(req);
+  const star = await findStar(starKey(req.params.starId));
+  need(star, 'Unknown star', 404);
+  const b = await birthdayCampaign(star);
+  need(b.campaign && b.days <= BDAY_OPEN, 'The wish wall opens two weeks before the birthday');
+  const text = clean(req.body?.text, 140);
+  need(text.length >= 2, 'Write a short wish');
+  joinCampaign(b.campaign, uid, text, req.body?.city);
+  rankAlerts(star.id, star.name);
+  return campaignView(b.campaign, uid);
+}));
+
+/* ----- city battles: which city backs a star the most (one city per fan per star) ----- */
+const cityName = (c) => clean(String(c || '').replace(/^Near\s+/i, ''), 40);
+function cityBoard(starId, viewer) {
+  const votes = db.cityVotes[starId] || {};
+  const counts = {};
+  Object.values(votes).forEach((v) => { counts[v.city] = (counts[v.city] || 0) + 1; });
+  const cities = Object.entries(counts).map(([city, fans]) => ({ city, fans })).sort((a, b) => b.fans - a.fans);
+  const mine = viewer ? votes[viewer] || null : null;
+  return { cities: cities.slice(0, 8), totalFans: Object.keys(votes).length, myCity: mine?.city || null, myCityRank: mine ? cities.findIndex((c) => c.city === mine.city) + 1 : null };
+}
+
+fanRouter.get('/club/:starId/cities', route((req) => cityBoard(starKey(req.params.starId), req.uid)));
+
+fanRouter.post('/club/:starId/cities', route((req) => {
+  const uid = authed(req), star = starKey(req.params.starId);
+  const city = cityName(req.body?.city);
+  need(city.length >= 2 && /^[\p{L} .'-]+$/u.test(city), 'Pick a city');
+  const votes = (db.cityVotes[star] ||= {});
+  const prev = votes[uid];
+  // Fans can move their city at most once a day, so one person can't hop around boosting cities.
+  need(!prev || prev.city === city || Date.now() - new Date(prev.at) > 864e5, 'You can change your city once a day');
+  if (!prev || prev.city !== city) votes[uid] = { city, at: now() };
+  save();
+  return cityBoard(star, uid);
 }));
 
 /* ---------- personal feed ---------- */

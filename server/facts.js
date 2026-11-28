@@ -117,3 +117,26 @@ export async function dailyQuiz(star, day = new Date().toISOString().slice(0, 10
     return { day, starId: star.id, questions: shuffle(qs, r).slice(0, 5) };
   });
 }
+
+/** Birth dates for many stars in one Wikidata query (cached a day). Returns { starId: 'YYYY-MM-DD' }. */
+export async function birthdays(stars) {
+  const withQid = stars.filter((s) => s.qid);
+  if (!withQid.length) return {};
+  const key = crypto.createHash('sha1').update(withQid.map((s) => s.qid).sort().join(',')).digest('hex');
+  const byQid = await cached(`bdays:${key}`, 24 * H, async () => {
+    const rows = await sparql(`SELECT ?s ?b WHERE { VALUES ?s { ${withQid.map((s) => `wd:${s.qid}`).join(' ')} } ?s wdt:P569 ?b }`);
+    return Object.fromEntries(rows.map((r) => [r.s.value.split('/').pop(), r.b.value.slice(0, 10)]));
+  });
+  return Object.fromEntries(withQid.filter((s) => byQid[s.qid]).map((s) => [s.id, byQid[s.qid]]));
+}
+
+/** Days until the next birthday (0 = today), using India time. */
+export function daysToBirthday(birth, now = Date.now()) {
+  const today = new Date(now + 5.5 * 3600_000);
+  const y = today.getUTCFullYear();
+  const t0 = Date.UTC(y, today.getUTCMonth(), today.getUTCDate());
+  const [, m, d] = birth.split('-').map(Number);
+  let next = Date.UTC(y, m - 1, d);
+  if (next < t0) next = Date.UTC(y + 1, m - 1, d);
+  return Math.round((next - t0) / 864e5);
+}
