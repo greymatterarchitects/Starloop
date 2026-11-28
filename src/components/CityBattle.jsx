@@ -3,6 +3,7 @@ import { Flag, MapPin, Share2 } from 'lucide-react';
 import { fanGet, fanPost } from '../fan.js';
 import { baseCity, useCity } from '../location.js';
 import { shareLink } from '../share.js';
+import { useT } from '../i18n.js';
 const ShareSheet = lazy(() => import('./ShareSheet.jsx'));
 
 /** "Which city loves <star> most?" Fans add their city once; the board ranks cities by fans. */
@@ -11,6 +12,7 @@ export default function CityBattle({ star, fan, act }) {
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
   const { city, state, ask } = useCity();
+  const { t } = useT();
   const url = `/api/fans/club/${encodeURIComponent(star.id)}/cities`;
   const load = useCallback(() => fanGet(url).then(setBoard).catch(() => {}), [url, fan.id]);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
@@ -18,7 +20,7 @@ export default function CityBattle({ star, fan, act }) {
   const vote = () => act(async () => {
     setErr('');
     const c = city || (await ask());
-    if (!c) return setErr('Allow location to add your city');
+    if (!c) return setErr(t('Allow location to add your city'));
     try { setBoard(await fanPost(url, { city: baseCity(c) })); } catch (e) { if (e.status === 401) throw e; setErr(e.message); }
   });
 
@@ -28,8 +30,8 @@ export default function CityBattle({ star, fan, act }) {
   return (
     <section className="city-battle">
       <header>
-        <b><Flag size={15} /> Which city loves {star.name} most?</b>
-        <small>{board.totalFans} {board.totalFans === 1 ? 'fan' : 'fans'}</small>
+        <b><Flag size={15} /> {t('Which city loves {name} most?', { name: star.name })}</b>
+        <small>{t('{n} fans', { n: board.totalFans })}</small>
       </header>
       {board.cities.length ? (
         <ol className="city-battle__list">
@@ -42,12 +44,12 @@ export default function CityBattle({ star, fan, act }) {
             </li>
           ))}
         </ol>
-      ) : <p className="city-battle__empty">No cities yet. Put yours on the board first.</p>}
+      ) : <p className="city-battle__empty">{t('No cities yet. Put yours on the board first.')}</p>}
       <div className="city-battle__actions">
         {mine
-          ? <span className="city-battle__mine"><MapPin size={13} /> You're backing from {mine} (#{board.myCityRank})</span>
-          : <button type="button" className="club-btn club-btn--primary" onClick={vote} disabled={state === 'busy'}>{state === 'busy' ? 'Locating…' : city ? `Add ${baseCity(city)}` : 'Add my city'}</button>}
-        <button type="button" className="share-chip" onClick={() => setSharing(true)}><Share2 size={14} /> Rally your city</button>
+          ? <span className="city-battle__mine"><MapPin size={13} /> {t("You're backing from {city} (#{n})", { city: mine, n: board.myCityRank })}</span>
+          : <button type="button" className="club-btn club-btn--primary" onClick={vote} disabled={state === 'busy'}>{state === 'busy' ? t('Locating…') : city ? t('Add {city}', { city: baseCity(city) }) : t('Add my city')}</button>}
+        <button type="button" className="share-chip" onClick={() => setSharing(true)}><Share2 size={14} /> {t('Rally your city')}</button>
       </div>
       {err && <p className="error-note">{err}</p>}
       {sharing && (

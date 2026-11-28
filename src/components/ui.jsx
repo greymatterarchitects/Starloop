@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { Bell, House, UsersRound, MessageSquareMore, Plus, Star, User } from 'lucide-react';
 import { timeAgo, useLocal, useSeen } from '../api.js';
 import { fanGet, fanPost, useFan } from '../fan.js';
+import { useT } from '../i18n.js';
 
 /* ---------- Logo: "starloop" wordmark, the "oo" drawn as an iridescent infinity loop with a sparkle ---------- */
 export function Logo() {
@@ -126,13 +127,14 @@ export function ErrorNote({ error }) {
 /* ---------- Bottom navigation (two variants from the designs) ---------- */
 export function BottomNavHome() {
   const nav = useNavigate();
+  const { t } = useT();
   return (
     <nav className="bnav bnav--home">
-      <NavLink to="/" end className="bnav__item"><House size={24} fill="currentColor" strokeWidth={1.6} /><span>Home</span></NavLink>
-      <NavLink to="/clubs" className="bnav__item"><UsersRound size={24} strokeWidth={1.6} /><span>Clubs</span></NavLink>
+      <NavLink to="/" end className="bnav__item"><House size={24} fill="currentColor" strokeWidth={1.6} /><span>{t('Home')}</span></NavLink>
+      <NavLink to="/clubs" className="bnav__item"><UsersRound size={24} strokeWidth={1.6} /><span>{t('Clubs')}</span></NavLink>
       <button className="bnav__fab bnav__fab--plum" aria-label="Create a post" onClick={() => nav('/new')}><Plus size={30} strokeWidth={2.2} /></button>
-      <NavLink to="/chat" className="bnav__item"><MessageSquareMore size={24} strokeWidth={1.6} /><span>Messages</span></NavLink>
-      <NavLink to="/profile" className="bnav__item"><User size={24} strokeWidth={1.6} /><span>Profile</span></NavLink>
+      <NavLink to="/chat" className="bnav__item"><MessageSquareMore size={24} strokeWidth={1.6} /><span>{t('Messages')}</span></NavLink>
+      <NavLink to="/profile" className="bnav__item"><User size={24} strokeWidth={1.6} /><span>{t('Profile')}</span></NavLink>
     </nav>
   );
 }

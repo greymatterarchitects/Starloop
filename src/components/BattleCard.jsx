@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Share2, Swords, Trophy } from 'lucide-react';
 import { shareLink } from '../share.js';
+import { useT } from '../i18n.js';
 const ShareSheet = lazy(() => import('./ShareSheet.jsx'));
 import { fanGet, fanPost } from '../fan.js';
 import { Avatar, Skel } from './ui.jsx';
@@ -18,6 +19,7 @@ export default function BattleCard({ industry, fan, requireFan }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
+  const { t } = useT();
   const load = useCallback(() => fanGet(`/api/fans/battle?industry=${industry}`).then(setData).catch((e) => setErr(e.message)), [industry, fan.id]);
   useEffect(() => { setData(null); load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
   const b = data?.current;
@@ -40,14 +42,14 @@ export default function BattleCard({ industry, fan, requireFan }) {
           <b>{s.name}</b>
         </Link>
         <span className="battle__votes">{s.weighted} {s.weighted === 1 ? "pt" : "pts"} · {s.votes} {s.votes === 1 ? "vote" : "votes"}</span>
-        {b.myVote ? (mine && <span className="battle__mine">Your vote</span>) : <button className="battle__btn" onClick={() => vote(k)}>Vote</button>}
+        {b.myVote ? (mine && <span className="battle__mine">{t('Your vote')}</span>) : <button className="battle__btn" onClick={() => vote(k)}>{t('Vote')}</button>}
       </div>
     );
   };
   return (
     <section className="battle">
       <header className="battle__head">
-        <b><Swords size={16} /> Star vs Star</b>
+        <b><Swords size={16} /> {t('Star vs Star')}</b>
         <small>Week of {new Date(b.week).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })} · {left(b.endsAt)}</small>
       </header>
       <div className="battle__arena">
@@ -58,9 +60,9 @@ export default function BattleCard({ industry, fan, requireFan }) {
       <div className="battle__bar" aria-label={`${b.a.name} ${pa}%, ${b.b.name} ${100 - pa}%`}>
         <i style={{ width: `${pa}%` }} /><em>{pa}%</em><em>{100 - pa}%</em>
       </div>
-      <p className="battle__note">One vote per fan. Votes from a star’s Top 10 fans count double.</p>
+      <p className="battle__note">{t('One vote per fan. Votes from a star’s Top 10 fans count double.')}</p>
       {err && <p className="error-note">{err}</p>}
-      <button type="button" className="share-chip battle__share" onClick={() => setSharing(true)}><Share2 size={14} /> Rally fans to vote</button>
+      <button type="button" className="share-chip battle__share" onClick={() => setSharing(true)}><Share2 size={14} /> {t('Rally fans to vote')}</button>
       {sharing && (
         <Suspense fallback={null}>
           <ShareSheet
@@ -72,7 +74,7 @@ export default function BattleCard({ industry, fan, requireFan }) {
           />
         </Suspense>
       )}
-      {lastWinner && <p className="battle__last"><Trophy size={13} /> Last week’s champion: <Link to={`/star/${enc(lastWinner.id)}`}>{lastWinner.name}</Link></p>}
+      {lastWinner && <p className="battle__last"><Trophy size={13} /> {t('Last week’s champion:')} <Link to={`/star/${enc(lastWinner.id)}`}>{lastWinner.name}</Link></p>}
     </section>
   );
 }

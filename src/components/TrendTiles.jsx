@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { readCache, writeCache } from '../api.js';
 import { Avatar, Skel } from './ui.jsx';
+import { useT } from '../i18n.js';
 
 const enc = encodeURIComponent;
 
 /** Top trending stars this week as tall photo tiles, each with its #1 fan tagged at the bottom. */
 export default function TrendTiles({ stars }) {
+  const { t } = useT();
   const ids = stars.map((s) => s.id).join(',');
   const key = `topfans:${ids}`;
   const [fans, setFans] = useState(() => readCache(key) || {});
@@ -25,8 +27,8 @@ export default function TrendTiles({ stars }) {
   return (
     <section className="ttiles-wrap">
       <div className="ttiles-head">
-        <h2>Trending this week</h2>
-        <small>Most-read stars · last 7 days</small>
+        <h2>{t('Trending this week')}</h2>
+        <small>{t('Most-read stars · last 7 days')}</small>
       </div>
       <div className="ttiles">
         {stars.length === 0 && Array.from({ length: 3 }, (_, i) => <Skel key={i} w={104} h={152} r={22} style={{ flex: '0 0 auto' }} />)}

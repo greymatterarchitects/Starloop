@@ -68,3 +68,13 @@
 .invite .club-btn { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 .release .fdfs__count { color: #dcc2ff; }
 .release .fdfs .share-chip { background: rgba(255, 255, 255, 0.92); border-color: transparent; color: #2a0d1f; }
+
+/* ---------- language picker ---------- */
+.lang-pick { margin: 14px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.lang-pick > b { font: 700 15px var(--round); color: var(--ink); }
+.lang-pick__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.lang-pick__row button { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--glass-line); background: var(--glass); font: 600 13px var(--sans); color: var(--ink); cursor: pointer; }
+.lang-pick__row button.is-active { color: #fff; border-color: transparent; background: linear-gradient(115deg, rgba(124, 157, 255, 0.9), rgba(197, 139, 255, 0.9) 38%, rgba(255, 142, 199, 0.9) 68%, rgba(255, 176, 127, 0.9)); }
+/* Indic scripts are taller; give them room and a system font that has the glyphs */
+:lang(te), :lang(ta), :lang(kn), :lang(ml) { line-height: 1.45; }
+html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body { font-family: var(--sans), 'Noto Sans Telugu', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam', sans-serif; }

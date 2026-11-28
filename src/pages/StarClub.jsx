@@ -7,6 +7,7 @@ import { Avatar, BottomNavHome, ErrorNote, Skel, Verified } from '../components/
 import { useStory } from '../components/StoryViewer.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 import { shareLink } from '../share.js';
+import { t, useT } from '../i18n.js';
 import CityBattle from '../components/CityBattle.jsx';
 import BirthdayWall from '../components/BirthdayWall.jsx';
 const ShareSheet = lazy(() => import('../components/ShareSheet.jsx'));
@@ -25,6 +26,7 @@ function useFanData(url, deps = []) {
 export default function StarClub() {
   const { id } = useParams();
   const nav = useNavigate();
+  useT();
   const { openStory } = useStory();
   const fan = useFan();
   const star = useApi(`/api/stars/${enc(id)}`, 30 * 60_000);
@@ -70,8 +72,8 @@ export default function StarClub() {
           <span className="ring ring--sunset">{s ? <Avatar src={s.image} name={s.name} size={88} /> : <Skel w={92} h={92} r={99} />}</span>
         </button>
         <div className="club-stats">
-          <div><b>{club ? compact(club.followers) : '–'}</b><small>Followers</small></div>
-          <div><b>{club ? compact(club.members) : '–'}</b><small>Club members</small></div>
+          <div><b>{club ? compact(club.followers) : '–'}</b><small>{t('Followers')}</small></div>
+          <div><b>{club ? compact(club.members) : '–'}</b><small>{t('Club members')}</small></div>
         </div>
         <RatingTicket star={s} rating={rating} />
         <h1 className="club-handle">{s ? <>{handle} <Verified size={16} /></> : <Skel w={120} h={16} />}</h1>
@@ -79,12 +81,12 @@ export default function StarClub() {
         {club?.champion && <p className="champion"><Trophy size={13} /> Battle champion · beat {club.champion.against} last week</p>}
         <p className="club-bio">{s ? s.bio || s.description : <Skel h={30} />}</p>
         <div className="club-actions">
-          <button className={`club-btn club-btn--primary ${club?.following ? 'is-on' : ''}`} onClick={toggleFollow}>{club?.following ? 'Following' : 'Follow'}</button>
-          <button className={`club-btn ${club?.joined ? 'is-on' : ''}`} onClick={toggleJoin}>{club?.joined ? 'Joined ✓' : 'Join Club'}</button>
+          <button className={`club-btn club-btn--primary ${club?.following ? 'is-on' : ''}`} onClick={toggleFollow}>{club?.following ? t('Following') : t('Follow')}</button>
+          <button className={`club-btn ${club?.joined ? 'is-on' : ''}`} onClick={toggleJoin}>{club?.joined ? t('Joined ✓') : t('Join Club')}</button>
         </div>
         {s && (
           <button type="button" className="share-chip club-share" onClick={() => setSharing(true)}>
-            <Share2 size={14} /> {club?.myRank ? `Share my #${club.myRank} fan card` : 'Share fan card'}
+            <Share2 size={14} /> {club?.myRank ? t('Share my #{n} fan card', { n: club.myRank }) : t('Share fan card')}
           </button>
         )}
         {err && <p className="error-note">{err}</p>}
@@ -107,7 +109,7 @@ export default function StarClub() {
           <ReleaseCard starId={id} star={s} fan={fan} act={act} onParty={() => nav(`/party/${enc(id)}`)} />
           <button className="quiz-cta" onClick={() => setQuiz(true)}>
             <span className="quiz-cta__icon"><Brain size={20} /></span>
-            <span><b>Daily fan quiz</b><small>5 questions · +2 pts each</small></span>
+            <span><b>{t('Daily fan quiz')}</b><small>{t('5 questions · +2 pts each')}</small></span>
           </button>
         </div>
         {s && <BirthdayWall star={s} fan={fan} act={act} />}
@@ -115,7 +117,7 @@ export default function StarClub() {
 
         {club?.artTop?.length > 0 && (
           <>
-            <h2 className="club-sec"><Palette size={15} /> Fan Art of the Week</h2>
+            <h2 className="club-sec"><Palette size={15} /> {t('Fan Art of the Week')}</h2>
             <div className="art-top">
               {club.artTop.map((p, i) => (
                 <Link key={p.id} to={`/fan/${p.user?.id}`} className="art-top__item">
@@ -128,11 +130,11 @@ export default function StarClub() {
           </>
         )}
 
-        <h2 className="club-sec">Top Fans</h2>
+        <h2 className="club-sec">{t('Top Fans')}</h2>
         <div className="topfans">
           <button className="topfan" onClick={openComposer}>
             <span className="topfan__ring topfan__ring--you"><Avatar src={fan.me.avatar} name={fan.me.name || 'You'} size={50} /><i><Plus size={12} strokeWidth={3} /></i></span>
-            <span>You</span>
+            <span>{t('You')}</span>
           </button>
           {(club?.topFans || []).map((f, i) => (
             <Link key={f.user.id} to={`/fan/${f.user.id}`} className="topfan" title={`${f.points} pts · ${f.posts} posts · ${f.campaigns} campaigns · ${f.comments} comments · ${f.shares} shares · ${f.quiz} quiz answers`}>
@@ -144,7 +146,7 @@ export default function StarClub() {
         </div>
 
         <nav className="club-tabs">
-          {[['all', 'All'], ['photos', 'Photos'], ['fans', 'By Fans']].map(([k, l]) => (
+          {[['all', t('All')], ['photos', t('Photos')], ['fans', t('By Fans')]].map(([k, l]) => (
             <button key={k} className={tab === k ? 'is-active' : ''} onClick={() => setTab(k)}>{l}</button>
           ))}
         </nav>
@@ -210,12 +212,12 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
   const check = (status, rating) => act(async () => { await fanPost(`/api/fans/club/${enc(starId)}/release/${film.qid}`, { status, rating }); await load(); setPickRating(false); });
 
   if (!rel) return <div className="release release--loading"><Skel h={88} r={20} /></div>;
-  if (!film) return <div className="release release--none"><CalendarClock size={18} /><span>No upcoming release announced yet</span></div>;
+  if (!film) return <div className="release release--none"><CalendarClock size={18} /><span>{t('No upcoming release announced yet')}</span></div>;
   return (
     <div className="release">
       <div className="release__poster">{film.poster ? <img src={film.poster} alt={film.title} referrerPolicy="no-referrer" /> : <Clapperboard size={26} />}</div>
       <div className="release__body">
-        <small className="release__kicker">{released ? 'Now in cinemas' : film.date ? 'Next release' : 'Announced'}</small>
+        <small className="release__kicker">{released ? t('Now in cinemas') : film.date ? t('Next release') : t('Announced')}</small>
         <b>{film.title}</b>
         {cd ? (
           <span className="release__cd">{[['d', cd.d], ['h', cd.h], ['m', cd.m], ['s', cd.s]].map(([k, v]) => <span key={k}><b>{String(v).padStart(2, '0')}</b><i>{k}</i></span>)}</span>
@@ -223,20 +225,20 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
           <small className="release__date">{film.date ? new Date(film.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Date to be announced'}</small>
         )}
         <span className="release__stats">
-          <span><Users size={12} /> {rel.going} going</span>
-          <span><Ticket size={12} /> {rel.watched} watched</span>
+          <span><Users size={12} /> {t('{n} going', { n: rel.going })}</span>
+          <span><Ticket size={12} /> {t('{n} watched', { n: rel.watched })}</span>
           {rel.rating && <span><Star size={12} fill="#f4b400" color="#e0a100" /> {rel.rating} ({rel.ratings})</span>}
         </span>
         <div className="release__actions">
-          <button className={mine?.status === 'going' ? 'is-on' : ''} onClick={() => check(mine?.status === 'going' ? 'none' : 'going')}>{mine?.status === 'going' ? <><Check size={13} /> Going</> : 'I’m going'}</button>
-          {(released || !film.date) && <button className={mine?.status === 'watched' ? 'is-on' : ''} onClick={() => setPickRating((v) => !v)}>{mine?.status === 'watched' ? <><Check size={13} /> Watched {mine.rating ? `· ${mine.rating}★` : ''}</> : 'Watched it'}</button>}
+          <button className={mine?.status === 'going' ? 'is-on' : ''} onClick={() => check(mine?.status === 'going' ? 'none' : 'going')}>{mine?.status === 'going' ? <><Check size={13} /> {t('Going')}</> : t('I’m going')}</button>
+          {(released || !film.date) && <button className={mine?.status === 'watched' ? 'is-on' : ''} onClick={() => setPickRating((v) => !v)}>{mine?.status === 'watched' ? <><Check size={13} /> {t('Watched it')} {mine.rating ? `· ${mine.rating}★` : ''}</> : t('Watched it')}</button>}
         </div>
         {film.date && (
           <div className="fdfs">
-            <span className="fdfs__count"><Ticket size={12} /> {rel.fdfs || 0} in the FDFS gang</span>
+            <span className="fdfs__count"><Ticket size={12} /> {t('{n} in the FDFS gang', { n: rel.fdfs || 0 })}</span>
             <div className="fdfs__actions">
-              {mine?.status === 'going' && !released && <button type="button" className="share-chip" onClick={() => setFdfsShare({})}><Share2 size={13} /> I'm going FDFS</button>}
-              <button type="button" className="share-chip" onClick={() => selfie.current.click()}><Camera size={13} /> Theatre selfie frame</button>
+              {mine?.status === 'going' && !released && <button type="button" className="share-chip" onClick={() => setFdfsShare({})}><Share2 size={13} /> {t("I'm going FDFS")}</button>}
+              <button type="button" className="share-chip" onClick={() => selfie.current.click()}><Camera size={13} /> {t('Theatre selfie frame')}</button>
             </div>
             <input ref={selfie} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setFdfsShare({ photo: await readImage(f, 1600) }); }} />
           </div>
@@ -254,8 +256,8 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
             />
           </Suspense>
         )}
-        {released && <button className="release__party" onClick={onParty}><PartyPopper size={14} /> Join the watch party</button>}
-        {!released && film.date && <small className="release__partynote"><PartyPopper size={11} /> Watch party opens on release day</small>}
+        {released && <button className="release__party" onClick={onParty}><PartyPopper size={14} /> {t('Join the watch party')}</button>}
+        {!released && film.date && <small className="release__partynote"><PartyPopper size={11} /> {t('Watch party opens on release day')}</small>}
         {pickRating && (
           <div className="release__rate">
             {[1, 2, 3, 4, 5].map((r) => <button key={r} onClick={() => check('watched', r)} aria-label={`${r} stars`}><Star size={20} fill={(mine?.rating || 0) >= r ? '#f4b400' : 'none'} color="#e0a100" /></button>)}

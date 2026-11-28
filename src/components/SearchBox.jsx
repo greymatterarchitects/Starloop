@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { Search, Sparkles, X } from 'lucide-react';
 import { useStory } from './StoryViewer.jsx';
 import { Avatar } from './ui.jsx';
+import { useT } from '../i18n.js';
 
 /** Live search across the StarLoop roster and Wikipedia. Selecting a result opens that person's live stories. */
 export default function SearchBox({ compact, onClose, autoFocus }) {
+  const { t } = useT();
   const [q, setQ] = useState('');
   const [res, setRes] = useState([]);
   const [open, setOpen] = useState(false);
@@ -37,7 +39,7 @@ export default function SearchBox({ compact, onClose, autoFocus }) {
         autoFocus={autoFocus}
         onChange={(e) => setQ(e.target.value)}
         onFocus={() => res.length && setOpen(true)}
-        placeholder="Search celebrities, movies, trends..."
+        placeholder={t('Search celebrities, movies, trends...')}
         aria-label="Search"
       />
       {compact ? (

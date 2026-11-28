@@ -7,6 +7,7 @@ import { Avatar, BellButton, BottomNavHome, Logo } from '../components/ui.jsx';
 import SearchBox from '../components/SearchBox.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import InviteCard from '../components/InviteCard.jsx';
+import { LANGS, setLang, useT } from '../i18n.js';
 
 export default function Profile() {
   const [me, setMe] = useLocal('starloop:me', { name: '', favorite: null });
@@ -15,6 +16,7 @@ export default function Profile() {
   const nav = useNavigate();
   const fan = useFan();
   const [auth, setAuth] = useState(false);
+  const { t, lang } = useT();
 
   return (
     <div className="page page--home">
@@ -31,17 +33,25 @@ export default function Profile() {
       <div className="profile-auth">
         {fan.registered ? (
           <>
-            <span>Signed in as <b>{fan.me.name}</b></span>
-            <Link to={`/fan/${fan.id}`} className="club-btn club-btn--primary">My fan profile</Link>
-            <button className="club-btn" onClick={fan.logout}>Log out</button>
+            <span>{t('Signed in as')} <b>{fan.me.name}</b></span>
+            <Link to={`/fan/${fan.id}`} className="club-btn club-btn--primary">{t('My fan profile')}</Link>
+            <button className="club-btn" onClick={fan.logout}>{t('Log out')}</button>
           </>
         ) : (
           <>
             <span>Sign in to join clubs, post, take quizzes, earn badges and get alerts.</span>
-            <button className="club-btn club-btn--primary" onClick={() => setAuth(true)}>Sign up / Log in</button>
+            <button className="club-btn club-btn--primary" onClick={() => setAuth(true)}>{t('Sign up / Log in')}</button>
           </>
         )}
       </div>
+      <section className="lang-pick">
+        <b>{t('Language')}</b>
+        <div className="lang-pick__row">
+          {LANGS.map(([code, label]) => (
+            <button key={code} type="button" className={lang === code ? 'is-active' : ''} onClick={() => setLang(code)} lang={code}>{label}</button>
+          ))}
+        </div>
+      </section>
       <InviteCard fan={fan} />
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
 

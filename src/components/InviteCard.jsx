@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Gift, Share2 } from 'lucide-react';
 import { fanGet } from '../fan.js';
 import { shareLink } from '../share.js';
+import { useT } from '../i18n.js';
 const ShareSheet = lazy(() => import('./ShareSheet.jsx'));
 
 const LADDER = [['Bronze Fan', 1], ['Silver Fan', 3], ['Gold Fan', 10], ['Platinum Fan', 25]];
@@ -10,6 +11,7 @@ const LADDER = [['Bronze Fan', 1], ['Silver Fan', 3], ['Gold Fan', 10], ['Platin
 export default function InviteCard({ fan }) {
   const [data, setData] = useState(null);
   const [sharing, setSharing] = useState(false);
+  const { t } = useT();
   useEffect(() => { if (fan.registered) fanGet('/api/fans/invites').then(setData).catch(() => {}); }, [fan.id]);
   if (!fan.registered || !data) return null;
   const goal = data.next ? data.active + data.next.need : data.active || 1;
@@ -17,18 +19,18 @@ export default function InviteCard({ fan }) {
   return (
     <section className="invite">
       <header>
-        <b><Gift size={16} /> Invite friends</b>
-        <span className="invite__tier">{data.tier}</span>
+        <b><Gift size={16} /> {t('Invite friends')}</b>
+        <span className="invite__tier">{t(data.tier)}</span>
       </header>
       <div className="invite__ladder">
-        {LADDER.map(([t, n]) => <span key={t} className={data.active >= n ? 'is-on' : ''}>{t.replace(' Fan', '')}<small>{n}</small></span>)}
+        {LADDER.map(([tier, n]) => <span key={tier} className={data.active >= n ? 'is-on' : ''}>{t(tier.replace(' Fan', ''))}<small>{n}</small></span>)}
       </div>
       <span className="bday__bar"><i style={{ width: `${pct}%` }} /></span>
       <small className="invite__note">
-        {data.next ? `${data.next.need} more active ${data.next.need === 1 ? 'friend' : 'friends'} to reach ${data.next.tier}` : 'Top tier reached!'}
-        {data.invited > data.active ? ` · ${data.invited - data.active} joined but not active yet` : ''}
+        {data.next ? t('{n} more active friends to reach {tier}', { n: data.next.need, tier: t(data.next.tier) }) : t('Top tier reached!')}
+        {data.invited > data.active ? ` · ${t('{n} joined but not active yet', { n: data.invited - data.active })}` : ''}
       </small>
-      <button type="button" className="club-btn club-btn--primary" onClick={() => setSharing(true)}><Share2 size={14} /> Share my invite link</button>
+      <button type="button" className="club-btn club-btn--primary" onClick={() => setSharing(true)}><Share2 size={14} /> {t('Share my invite link')}</button>
       {sharing && (
         <Suspense fallback={null}>
           <ShareSheet

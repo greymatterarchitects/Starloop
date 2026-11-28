@@ -4,6 +4,7 @@ import { ArrowRight, ChevronRight } from 'lucide-react';
 import { INDUSTRY_CHIPS, readCache, useApi, useLocal, writeCache } from '../api.js';
 import { Avatar, StoryRing, BellButton, BottomNavHome, Chips, ErrorNote, Laurel, Logo, ProfileAvatar, Skel, Verified } from '../components/ui.jsx';
 import LocationChip from '../components/LocationChip.jsx';
+import { t, useT } from '../i18n.js';
 import SearchBox from '../components/SearchBox.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 import BattleCard from '../components/BattleCard.jsx';
@@ -14,6 +15,7 @@ import { fanGet, useFan } from '../fan.js';
 
 export default function Home() {
   const [industry, setIndustry] = useLocal('starloop:homeIndustry', 'tollywood');
+  useT();
   const [scope, setScope] = useState('india');
   const nav = useNavigate();
   const openClub = (s) => nav(`/star/${encodeURIComponent(s.id)}`);
@@ -62,15 +64,15 @@ export default function Home() {
       <section className="card trending">
         <div className="trending__head">
           <div>
-            <h2>Trending Stars</h2>
-            <p title="Ranked from live Wikipedia page-view data for the last 7 days">Real-time popularity across the film world</p>
+            <h2>{t('Trending Stars')}</h2>
+            <p title="Ranked from live Wikipedia page-view data for the last 7 days">{t('Real-time popularity across the film world')}</p>
           </div>
           <div className="trending__right">
             <div className="seg">
-              <button className={scope === 'india' ? 'is-active' : ''} onClick={() => setScope('india')}>India</button>
-              <button className={scope === 'global' ? 'is-active' : ''} onClick={() => setScope('global')}>Global</button>
+              <button className={scope === 'india' ? 'is-active' : ''} onClick={() => setScope('india')}>{t('India')}</button>
+              <button className={scope === 'global' ? 'is-active' : ''} onClick={() => setScope('global')}>{t('Global')}</button>
             </div>
-            <Link to={`/trending?industry=${industry}`} className="trending__see">See All <ChevronRight size={16} /></Link>
+            <Link to={`/trending?industry=${industry}`} className="trending__see">{t('See All')} <ChevronRight size={16} /></Link>
           </div>
         </div>
         <ErrorNote error={ranked.error} />
@@ -81,10 +83,10 @@ export default function Home() {
               <Avatar src={s.image} name={s.name} size={42} className="trow__av" />
               <span className="trow__who"><b>{s.name}</b><small>{s.role}</small></span>
               <span className="trow__bars">
-                <Bar label="Trend Score" value={s.trend} kind="trend" />
-                <Bar label="Engagement" value={s.engagement} kind="eng" />
+                <Bar label={t('Trend Score')} value={s.trend} kind="trend" />
+                <Bar label={t('Engagement')} value={s.engagement} kind="eng" />
               </span>
-              <span className="trow__score"><small>Score</small><b>{s.score.toFixed(1)}</b></span>
+              <span className="trow__score"><small>{t('Score')}</small><b>{s.score.toFixed(1)}</b></span>
             </button>
           ) : (
             <div key={i} className="trow"><Skel w={30} h={30} r={99} /><Skel w={42} h={42} r={99} /><Skel w="40%" h={26} /><Skel w={38} h={34} /></div>
@@ -94,8 +96,8 @@ export default function Home() {
 
       <BattleCard industry={industry} fan={fan} requireFan={requireFan} />
 
-      <h2 className="feed-title">{feed.data?.personal ? 'For you' : 'Latest from the stars'}</h2>
-      {!fan.registered && <p className="feed-sub">Sign in and follow stars to get a feed made for you.</p>}
+      <h2 className="feed-title">{feed.data?.personal ? t('For you') : t('Latest from the stars')}</h2>
+      {!fan.registered && <p className="feed-sub">{t('Sign in and follow stars to get a feed made for you.')}</p>}
       <ErrorNote error={feed.error} />
       {!feed.data && <div className="card post"><Skel h={42} w="60%" /><Skel h={180} style={{ marginTop: 14 }} r={18} /></div>}
       {(feed.data?.items || []).map((item) => (
