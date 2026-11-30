@@ -140,7 +140,12 @@ export default function StarClub() {
               <span>{f.user.name.split(' ')[0]}</span>
             </Link>
           ))}
-          {club && !club.topFans.length && <p className="topfans__empty">No fans yet. Post, comment, take the quiz or check in to become #1.</p>}
+          {club && [1, 2, 3].slice(club.topFans.length).map((n) => (
+            <button key={`open-${n}`} type="button" className="topfan topfan--open" onClick={openComposer} title={t('Post, comment, take the quiz or check in to claim this spot')}>
+              <span className={`topfan__ring topfan__ring--${n}`}><span className="topfan__slot"><Plus size={16} strokeWidth={2.6} /></span></span>
+              <span>{t('#{n} spot', { n })}</span>
+            </button>
+          ))}
         </div>
 
         <nav className="club-tabs">

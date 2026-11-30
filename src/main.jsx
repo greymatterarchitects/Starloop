@@ -10,6 +10,7 @@ import './social.css';
 import './messages.css';
 import './holo.css';
 import './viral.css';
+import './stickers.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
