@@ -15,23 +15,14 @@
 .sheet--top { z-index: 300; }
 
 /* ---------- campaign cards (city battle, birthday wall) ---------- */
-.city-battle, .bday { margin: 16px 0 4px; padding: 14px 14px 12px; border-radius: 22px; border: 1px solid var(--glass-line); background: var(--glass-strong); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); display: flex; flex-direction: column; gap: 10px; }
-.city-battle header, .bday header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.city-battle header b, .bday header b { display: inline-flex; align-items: center; gap: 6px; font: 700 14.5px var(--round); color: var(--ink); }
-.city-battle header svg, .bday header svg { color: #b06ad8; }
-.city-battle header small, .bday header small { font: 500 12px var(--sans); color: #6a5b7a; white-space: nowrap; }
-.city-battle__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
-.city-battle__list li { display: grid; grid-template-columns: 18px 92px 1fr 30px; align-items: center; gap: 8px; font: 500 12.5px var(--sans); color: var(--ink); }
-.city-battle__list li.is-mine { font-weight: 700; }
-.city-battle__rank { color: #8b7d99; font-weight: 700; text-align: center; }
-.city-battle__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.city-battle__bar, .bday__bar { height: 8px; border-radius: 99px; background: rgba(120, 90, 160, 0.12); overflow: hidden; }
-.city-battle__bar i, .bday__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7c9dff, #d08bff 45%, #ff8ec7 72%, #ffb07f); }
-.city-battle__list em { font-style: normal; text-align: right; color: #6a5b7a; }
-.city-battle__empty, .bday__done { margin: 0; font: 500 12.5px var(--sans); color: #6a5b7a; }
-.city-battle__actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.city-battle__mine { display: inline-flex; align-items: center; gap: 5px; font: 600 12px var(--sans); color: var(--ink); }
-.city-battle__mine svg { color: #b06ad8; }
+.bday { margin: 16px 0 4px; padding: 14px 14px 12px; border-radius: 22px; border: 1px solid var(--glass-line); background: var(--glass-strong); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); display: flex; flex-direction: column; gap: 10px; }
+.bday header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.bday header b { display: inline-flex; align-items: center; gap: 6px; font: 700 14.5px var(--round); color: var(--ink); }
+.bday header svg { color: #b06ad8; }
+.bday header small { font: 500 12px var(--sans); color: #6a5b7a; white-space: nowrap; }
+.bday__bar { height: 8px; border-radius: 99px; background: rgba(120, 90, 160, 0.12); overflow: hidden; }
+.bday__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7c9dff, #d08bff 45%, #ff8ec7 72%, #ffb07f); }
+.bday__done { margin: 0; font: 500 12.5px var(--sans); color: #6a5b7a; }
 .bday__goal { display: flex; flex-direction: column; gap: 5px; }
 .bday__goal small { font: 500 11.5px var(--sans); color: #6a5b7a; }
 .bday__form { display: flex; gap: 8px; }
@@ -40,13 +31,6 @@
 .bday__wall li { display: flex; gap: 8px; align-items: flex-start; font: 400 12.5px/1.35 var(--sans); color: var(--ink); }
 .bday__wall small { color: #8b7d99; }
 .bday .share-chip { align-self: flex-start; }
-.bday-strip { margin: 18px 0 6px; }
-.bday-strip .sec-title { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; font: 700 15px var(--round); color: var(--ink); }
-.bday-strip .sec-title svg { color: #b06ad8; }
-.bday-strip__row { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
-.bday-strip__item { flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; text-align: center; }
-.bday-strip__item b { font: 600 11.5px var(--sans); color: var(--ink); max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bday-strip__item small { font: 500 10.5px var(--sans); color: #b06ad8; }
 
 /* ---------- FDFS kit ---------- */
 .fdfs { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
@@ -78,3 +62,10 @@
 /* Indic scripts are taller; give them room and a system font that has the glyphs */
 :lang(te), :lang(ta), :lang(kn), :lang(ml) { line-height: 1.45; }
 html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body { font-family: var(--sans), 'Noto Sans Telugu', 'Noto Sans Tamil', 'Noto Sans Kannada', 'Noto Sans Malayalam', sans-serif; }
+
+.bday-fab { position: fixed; right: 16px; bottom: 92px; z-index: 250; display: flex; align-items: center; gap: 6px; padding: 10px 14px 10px 12px; border: 0; border-radius: 999px; background: linear-gradient(135deg,#ff8a5b,#d65db1); color: #fff; font: 700 12.5px var(--round); box-shadow: 0 10px 24px rgba(214,93,177,.4); cursor: pointer; animation: bdayPop .4s ease-out; }
+.bday-fab__dot { position: absolute; top: 4px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #ffe066; border: 2px solid #fff; }
+.bday--pop { position: fixed; right: 12px; bottom: 92px; z-index: 250; width: min(340px, calc(100vw - 24px)); max-height: 62vh; overflow-y: auto; margin: 0; background: rgba(255,255,255,.96); box-shadow: 0 18px 44px rgba(60,30,90,.28); animation: bdayPop .25s ease-out; }
+.bday--pop header small { margin-left: auto; }
+.bday__close { border: 0; background: none; padding: 2px; color: #6a5b7a; cursor: pointer; display: inline-flex; }
+@keyframes bdayPop { from { opacity: 0; transform: translateY(12px) scale(.95); } to { opacity: 1; transform: none; } }

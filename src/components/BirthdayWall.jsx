@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Cake, Share2 } from 'lucide-react';
+import { Cake, Share2, X } from 'lucide-react';
 import { fanGet, fanPost } from '../fan.js';
 import { baseCity, useCity } from '../location.js';
 import { shareLink } from '../share.js';
@@ -16,6 +16,7 @@ export default function BirthdayWall({ star, fan, act }) {
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
+  const [open, setOpen] = useState(false);
   const { city } = useCity();
   useT();
   const url = `/api/fans/club/${encodeURIComponent(star.id)}/birthday`;
@@ -34,11 +35,17 @@ export default function BirthdayWall({ star, fan, act }) {
     });
   };
 
+  if (!open) return (
+    <button type="button" className="bday-fab" onClick={() => setOpen(true)} aria-label={t("{name}'s birthday", { name: star.name })}>
+      <Cake size={20} /><span>{when(data.days)}</span>{!c.joined && <i className="bday-fab__dot" />}
+    </button>
+  );
   return (
-    <section className="bday">
+    <section className="bday bday--pop" role="dialog">
       <header>
         <b><Cake size={16} /> {t("{name}'s birthday", { name: star.name })}</b>
         <small>{when(data.days)}{data.age ? ` · ${t('turns {n}', { n: data.age })}` : ''}</small>
+        <button type="button" className="bday__close" onClick={() => setOpen(false)} aria-label="Close"><X size={16} /></button>
       </header>
       <div className="bday__goal">
         <span className="bday__bar"><i style={{ width: `${pct}%` }} /></span>
@@ -53,7 +60,7 @@ export default function BirthdayWall({ star, fan, act }) {
       {err && <p className="error-note">{err}</p>}
       {c.wall.length > 0 && (
         <ul className="bday__wall">
-          {c.wall.slice(0, 6).map((w) => (
+          {c.wall.slice(0, 4).map((w) => (
             <li key={w.user.id}>
               <Link to={`/fan/${w.user.id}`}><Avatar src={w.user.avatar} name={w.user.name} size={28} /></Link>
               <span><b>{w.user.name}</b>{w.city ? <small> · {w.city}</small> : null}<br />{w.text}</span>
@@ -73,28 +80,6 @@ export default function BirthdayWall({ star, fan, act }) {
           />
         </Suspense>
       )}
-    </section>
-  );
-}
-
-/** Home strip: stars with birthdays in the next 30 days. */
-export function BirthdayStrip({ industry }) {
-  const [list, setList] = useState(null);
-  useT();
-  useEffect(() => { setList(null); fanGet(`/api/fans/birthdays?industry=${industry}`).then(setList).catch(() => setList([])); }, [industry]);
-  if (!list?.length) return null;
-  return (
-    <section className="bday-strip">
-      <h2 className="sec-title"><Cake size={15} /> {t('Birthdays coming up')}</h2>
-      <div className="bday-strip__row">
-        {list.map((s) => (
-          <Link key={s.id} to={`/star/${encodeURIComponent(s.id)}`} className="bday-strip__item">
-            <Avatar src={s.image} name={s.name} size={54} />
-            <b>{s.name}</b>
-            <small>{when(s.days)}{s.wishes ? ` · ${t('{n} wishes', { n: s.wishes })}` : ''}</small>
-          </Link>
-        ))}
-      </div>
     </section>
   );
 }

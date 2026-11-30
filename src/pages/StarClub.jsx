@@ -8,7 +8,6 @@ import { useStory } from '../components/StoryViewer.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 import { shareLink } from '../share.js';
 import { t, useT } from '../i18n.js';
-import CityBattle from '../components/CityBattle.jsx';
 import BirthdayWall from '../components/BirthdayWall.jsx';
 const ShareSheet = lazy(() => import('../components/ShareSheet.jsx'));
 
@@ -113,7 +112,6 @@ export default function StarClub() {
           </button>
         </div>
         {s && <BirthdayWall star={s} fan={fan} act={act} />}
-        {s && <CityBattle star={s} fan={fan} act={act} />}
 
         {club?.artTop?.length > 0 && (
           <>
