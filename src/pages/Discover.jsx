@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronRight, Flame, Play, Search, Sparkles, TrendingUp } from 'lucide-react';
-import { INDUSTRY_CHIPS, timeAgo, useApi, useLocal } from '../api.js';
+import { useIndustry } from '../industry.js';
+import { timeAgo, useApi, useLocal } from '../api.js';
 import { Avatar, StoryRing, BellButton, BottomNavDiscover, Chips, ErrorNote, Logo, ProfileAvatar, Skel } from '../components/ui.jsx';
 import SearchBox from '../components/SearchBox.jsx';
 
 const RINGS = ['ring--orange', 'ring--coral', 'ring--magenta', 'ring--coral', 'ring--rose', 'ring--violet'];
 
 export default function Discover() {
-  const [industry, setIndustry] = useLocal('starloop:discIndustry', 'all');
+  const { industry, setIndustry, chips } = useIndustry({ allowAll: true });
   const [searching, setSearching] = useState(false);
   const nav = useNavigate();
   const openClub = (s) => nav(`/star/${encodeURIComponent(s.id)}`);
@@ -42,7 +43,7 @@ export default function Discover() {
       <h1 className="disc-title">Clubs</h1>
       <p className="disc-sub">Fan clubs · Live updates · Behind the Scenes</p>
 
-      <Chips variant="disc" items={[['all', 'All'], ...INDUSTRY_CHIPS]} value={industry} onChange={setIndustry} />
+      <Chips variant="disc" items={[['all', 'All'], ...chips]} value={industry} onChange={setIndustry} />
 
       <Spotlight stars={list.slice(0, 3)} onExplore={openClub} />
 

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronRight } from 'lucide-react';
-import { INDUSTRY_CHIPS, readCache, useApi, useLocal, writeCache } from '../api.js';
+import { useIndustry } from '../industry.js';
+import { readCache, useApi, useLocal, writeCache } from '../api.js';
 import { Avatar, StoryRing, BellButton, BottomNavHome, Chips, ErrorNote, Laurel, Logo, ProfileAvatar, Skel, Verified } from '../components/ui.jsx';
 import LocationChip from '../components/LocationChip.jsx';
 import { t, useT } from '../i18n.js';
@@ -13,7 +14,7 @@ import { AuthSheet } from './StarClub.jsx';
 import { fanGet, useFan } from '../fan.js';
 
 export default function Home() {
-  const [industry, setIndustry] = useLocal('starloop:homeIndustry', 'tollywood');
+  const { industry, setIndustry, chips } = useIndustry();
   useT();
   const [scope, setScope] = useState('india');
   const nav = useNavigate();
@@ -55,7 +56,7 @@ export default function Home() {
             ))}
       </div>
 
-      <Chips items={INDUSTRY_CHIPS} value={industry} onChange={setIndustry} />
+      <Chips items={chips} value={industry} onChange={setIndustry} />
 
       <TrendTiles stars={list.slice(0, 8)} />
 

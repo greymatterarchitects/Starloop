@@ -55,13 +55,19 @@ export function timeAgo(iso) {
   return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 }
 
+/** A value saved in this browser. Every component using the same key stays in sync. */
 export function useLocal(key, initial) {
-  const [v, setV] = useState(() => {
-    try { const x = localStorage.getItem(key); return x == null ? initial : JSON.parse(x); } catch { return initial; }
-  });
+  const read = () => { try { const x = localStorage.getItem(key); return x == null ? initial : JSON.parse(x); } catch { return initial; } };
+  const [v, setV] = useState(read);
+  useEffect(() => {
+    const on = (e) => { if (e.detail === key) setV(read()); };
+    window.addEventListener('starloop:local', on);
+    return () => window.removeEventListener('starloop:local', on);
+  }, [key]);
   const set = useCallback((nv) => setV((old) => {
     const val = typeof nv === 'function' ? nv(old) : nv;
     localStorage.setItem(key, JSON.stringify(val));
+    queueMicrotask(() => window.dispatchEvent(new CustomEvent('starloop:local', { detail: key })));
     return val;
   }), [key]);
   return [v, set];

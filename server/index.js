@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { CLUBS, INDUSTRIES, INDUSTRY_IDS, industryTag } from './industries.js';
 import { allStars, findStar, industryStars, movies, searchWiki, yearlyViews } from './wiki.js';
 import { news } from './news.js';
-import { cached } from './util.js';
+import { cached, within } from './util.js';
+import { socialFollowers } from './facts.js';
 import { ensureFresh, fanBase, fanRouter, readImage, UPLOADS } from './fans.js';
 import { redis, storageEnvNames, storageKind } from './storage.js';
 import { tmdbEnabled } from './portraits.js';
@@ -97,10 +98,19 @@ app.get('/api/fanbase', wrap(async (req) => {
     }));
     return out;
   }, { partial: () => partial });
-  const rows = list.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0 }));
-  rows.sort((a, b) => b.followers - a.followers || b.members - a.members || b.yearlyViews - a.yearlyViews);
+  // Social-media followers (Wikidata) decide the order; stars without a recorded count follow, by StarLoop fans and readership.
+  const social = await within(socialFollowers(list), 8000, {});
+  const rows = list.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0, socialFollowers: social[s.id] || 0 }));
+  rows.sort((a, b) => b.socialFollowers - a.socialFollowers || b.followers - a.followers || b.members - a.members || b.yearlyViews - a.yearlyViews);
   return { stars: rows.slice(0, Number(req.query.limit) || 20) };
 }));
+
+// The visitor's country and state, from headers Vercel adds to every request (no third-party lookup).
+// Used only to put their home film industry first; never stored on the server.
+app.get('/api/region', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.json({ country: req.get('x-vercel-ip-country') || null, region: req.get('x-vercel-ip-country-region') || null });
+});
 
 app.get('/api/industries', (req, res) =>
   res.json(INDUSTRY_IDS.map((id) => ({ id, label: INDUSTRIES[id].label, language: INDUSTRIES[id].language }))),

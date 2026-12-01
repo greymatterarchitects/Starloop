@@ -145,3 +145,16 @@ export function daysToBirthday(birth, now = Date.now()) {
   if (next < t0) next = Date.UTC(y + 1, m - 1, d);
   return Math.round((next - t0) / 864e5);
 }
+
+/** Largest social-media follower count Wikidata records for each star (property P8687; often Instagram or X).
+ *  One query for the whole set, cached a week. Returns { starId: followers }. */
+export async function socialFollowers(stars) {
+  const withQid = stars.filter((s) => s.qid);
+  if (!withQid.length) return {};
+  const key = crypto.createHash('sha1').update(withQid.map((s) => s.qid).sort().join(',')).digest('hex').slice(0, 16);
+  const byQid = await cached(`social:${key}`, 7 * 24 * H, async () => {
+    const rows = await sparql(`SELECT ?s (MAX(?n) AS ?f) WHERE { VALUES ?s { ${withQid.map((s) => `wd:${s.qid}`).join(' ')} } ?s p:P8687 ?st. ?st ps:P8687 ?n. } GROUP BY ?s`);
+    return Object.fromEntries(rows.map((r) => [r.s.value.split('/').pop(), Number(r.f.value)]));
+  });
+  return Object.fromEntries(withQid.filter((s) => byQid[s.qid]).map((s) => [s.id, byQid[s.qid]]));
+}
