@@ -158,3 +158,16 @@ html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body {
 .tier--gold { background: linear-gradient(90deg, #e8a317, #ffd56b); color: #4a3200; }
 .tier--platinum { background: linear-gradient(90deg, #7c9dff, #d08bff, #ff8ec7); }
 .pred__opt .avatar, .pred__opt img { flex: none; width: 28px !important; height: 28px !important; border-radius: 50%; object-fit: cover; }
+/* reel maker on phones: fit the screen, scroll inside, keep the main button reachable */
+.reel { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.reel > .club-btn--primary { position: sticky; bottom: 0; z-index: 2; width: 100%; padding: 12px; box-shadow: 0 -10px 18px 6px #fff; }
+.reel__thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.reel__thumbs img, .reel__add { width: 100%; height: auto; aspect-ratio: 9 / 14; }
+.reel__canvas, .reel__video { max-height: 52dvh; width: auto; }
+.reel__actions { position: sticky; bottom: 0; background: #fff; padding-top: 8px; }
+@media (max-width: 420px) {
+  .reel__thumbs { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+}
+/* reel maker sits above the bottom nav bar, which otherwise covers its main button */
+.sheet--reel { z-index: 1000; }
+.reel__thumbs img, .reel__add { aspect-ratio: 3 / 4; }

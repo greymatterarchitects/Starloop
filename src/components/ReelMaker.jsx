@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Clapperboard, Download, ImagePlus, Share2, X } from 'lucide-react';
 import { authHeaders, fanPost } from '../fan.js';
 import { useT } from '../i18n.js';
@@ -112,8 +113,9 @@ export default function ReelMaker({ star, onClose }) {
   };
   const save = () => { const a = document.createElement('a'); a.href = video.url; a.download = filename(); a.click(); shared(); };
 
-  return (
-    <div className="sheet sheet--top" onClick={onClose}>
+  // Rendered on <body> so it sits above the bottom nav bar (inside the page it would be covered).
+  return createPortal(
+    <div className="sheet sheet--top sheet--reel" onClick={onClose}>
       <div className="sheet__panel reel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Make a fan reel">
         <header><b><Clapperboard size={16} /> {t('Make a fan reel')}</b><button type="button" onClick={onClose} aria-label="Close"><X size={20} /></button></header>
         {!supported && <p className="error-note">{t('This browser can’t record video. Try Chrome or the latest Safari.')}</p>}
@@ -145,6 +147,7 @@ export default function ReelMaker({ star, onClose }) {
         )}
         {err && <p className="error-note">{err}</p>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
