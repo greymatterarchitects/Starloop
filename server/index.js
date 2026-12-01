@@ -104,9 +104,12 @@ app.get('/api/fanbase', wrap(async (req, res) => {
   const social = await within(socialFollowers(everyone), 8000, null);
   // Follower lookup still running: let the CDN keep this answer only briefly.
   if (!social) res.set('Cache-Control', 'public, max-age=5, s-maxage=15');
-  const pool = [...list, ...everyone.slice(80).filter((s) => social?.[s.id])];
+  // Pinned headliners (see industries.js) always lead, in their set order.
+  const pinned = (INDUSTRIES[ind]?.pinned || []).filter((id) => everyone.some((s) => s.id === id));
+  const pool = [...list, ...everyone.slice(80).filter((s) => social?.[s.id] || pinned.includes(s.id))].filter((s, i, a) => a.findIndex((y) => y.id === s.id) === i);
   const rows = pool.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0, socialFollowers: social?.[s.id]?.total || 0, instagram: social?.[s.id]?.instagram || 0, x: social?.[s.id]?.x || 0 }));
-  rows.sort((a, b) => b.socialFollowers - a.socialFollowers || b.followers - a.followers || b.members - a.members || b.yearlyViews - a.yearlyViews);
+  const pin = (s) => { const i = pinned.indexOf(s.id); return i < 0 ? Infinity : i; };
+  rows.sort((a, b) => pin(a) - pin(b) || b.socialFollowers - a.socialFollowers || b.followers - a.followers || b.members - a.members || b.yearlyViews - a.yearlyViews);
   return { stars: rows.slice(0, Number(req.query.limit) || 20) };
 }));
 

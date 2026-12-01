@@ -6,6 +6,8 @@ import fs from 'node:fs';
 export const INDUSTRIES = {
   tollywood: {
     label: 'Tollywood', lang: 'te', language: 'Telugu', wdLang: 'Q8097',
+    // Always first in the star circles on Home, in this order.
+    pinned: ['Pawan_Kalyan', 'Ram_Charan', 'Prabhas', 'Mahesh_Babu'],
     stars: [
       ['Prabhas', 'Prabhas', 'Prabhas actor'],
       ['Allu Arjun', 'Allu_Arjun'],
