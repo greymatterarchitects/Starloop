@@ -11,6 +11,7 @@ import { shareLink } from '../share.js';
 import { t, useT } from '../i18n.js';
 import BirthdayWall from '../components/BirthdayWall.jsx';
 const ShareSheet = lazy(() => import('../components/ShareSheet.jsx'));
+const ReelMaker = lazy(() => import('../components/ReelMaker.jsx'));
 
 const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(n >= 1e4 ? 0 : 1)}k` : String(n));
 const enc = encodeURIComponent;
@@ -40,6 +41,7 @@ export default function StarClub() {
   const [need, setNeed] = useState(null);
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
+  const [reel, setReel] = useState(false);
   // Rank alerts link here with ?share=rank: open the fan card ready to share.
   const [params, setParams] = useSearchParams();
   useEffect(() => { if (params.get('share') === 'rank' && club?.myRank) { setSharing(true); params.delete('share'); setParams(params, { replace: true }); } }, [club?.myRank]);
@@ -88,10 +90,14 @@ export default function StarClub() {
           <button className={`club-btn ${club?.joined ? 'is-on' : ''}`} onClick={toggleJoin}>{club?.joined ? t('Joined ✓') : t('Join Club')}</button>
         </div>
         {s && (
-          <button type="button" className="share-chip club-share" onClick={() => setSharing(true)}>
-            <Share2 size={14} /> {club?.myRank ? t('Share my #{n} fan card', { n: club.myRank }) : t('Share fan card')}
-          </button>
+          <div className="club-share-row">
+            <button type="button" className="share-chip club-share" onClick={() => setSharing(true)}>
+              <Share2 size={14} /> {club?.myRank ? t('Share my #{n} fan card', { n: club.myRank }) : t('Share fan card')}
+            </button>
+            <button type="button" className="share-chip club-share" onClick={() => setReel(true)}><Clapperboard size={14} /> {t('Make a fan reel')}</button>
+          </div>
         )}
+        {reel && s && <Suspense fallback={null}><ReelMaker star={s} onClose={() => setReel(false)} /></Suspense>}
         {err && <p className="error-note">{err}</p>}
         <ErrorNote error={star.error} />
         {sharing && s && (

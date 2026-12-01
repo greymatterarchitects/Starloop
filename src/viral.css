@@ -110,3 +110,19 @@ html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body {
 .fdfs__cities span { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.18); font: 500 11px var(--sans); color: inherit; }
 .fdfs__cities b { font-weight: 800; }
 .trending__share { margin: 4px 0 8px; }
+.club-share-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+/* fan reel maker */
+.reel { display: flex; flex-direction: column; gap: 10px; }
+.reel header { display: flex; justify-content: space-between; align-items: center; }
+.reel header b { display: inline-flex; align-items: center; gap: 6px; }
+.reel header button { border: 0; background: none; cursor: pointer; }
+.reel__thumbs { display: flex; gap: 8px; flex-wrap: wrap; }
+.reel__thumbs img, .reel__add { width: 72px; height: 110px; border-radius: 14px; object-fit: cover; }
+.reel__add { display: grid; place-items: center; align-content: center; gap: 4px; border: 2px dashed #c9b2ff; background: rgba(201,178,255,.12); color: #7b4fd0; cursor: pointer; }
+.reel__add small { font: 600 10.5px var(--sans); }
+.reel__hint { font: 500 12px var(--sans); color: #6a5b7a; }
+.reel__canvas { width: 100%; max-width: 240px; aspect-ratio: 9 / 16; align-self: center; border-radius: 16px; background: #120a1f; }
+.reel__canvas.is-hidden { display: none; }
+.reel__video { width: 100%; max-width: 260px; aspect-ratio: 9 / 16; align-self: center; border-radius: 16px; background: #000; }
+.reel__actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.reel__actions .club-btn { display: inline-flex; align-items: center; gap: 5px; }
