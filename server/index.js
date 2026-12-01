@@ -98,9 +98,9 @@ app.get('/api/fanbase', wrap(async (req) => {
     }));
     return out;
   }, { partial: () => partial });
-  // Social-media followers (Wikidata) decide the order; stars without a recorded count follow, by StarLoop fans and readership.
+  // Instagram + X followers decide the order; stars without a known count follow, by StarLoop fans and readership.
   const social = await within(socialFollowers(list), 8000, {});
-  const rows = list.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0, socialFollowers: social[s.id] || 0 }));
+  const rows = list.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0, socialFollowers: social[s.id]?.total || 0, instagram: social[s.id]?.instagram || 0, x: social[s.id]?.x || 0 }));
   rows.sort((a, b) => b.socialFollowers - a.socialFollowers || b.followers - a.followers || b.members - a.members || b.yearlyViews - a.yearlyViews);
   return { stars: rows.slice(0, Number(req.query.limit) || 20) };
 }));

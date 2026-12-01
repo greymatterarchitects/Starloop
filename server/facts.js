@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 // Real facts about a star from Wikidata: filmography with release dates, birth date, birthplace.
 // Used for release countdowns and the daily fan quiz.
 import crypto from 'node:crypto';
@@ -146,15 +147,34 @@ export function daysToBirthday(birth, now = Date.now()) {
   return Math.round((next - t0) / 864e5);
 }
 
-/** Largest social-media follower count Wikidata records for each star (property P8687; often Instagram or X).
- *  One query for the whole set, cached a week. Returns { starId: followers }. */
+/** Instagram + X (Twitter) followers per star, for ordering the star circles on Home.
+ *  Source: Wikidata "social media followers" (P8687) — the latest count per platform, told apart by the
+ *  account qualifier (P2003 Instagram, P6552/P2002 X). Wikidata rarely has Instagram counts, so
+ *  server/social-overrides.json can set up-to-date numbers per star: { "Prabhas": { "instagram": 13000000, "x": 0 } }.
+ *  Cached a week. Returns { starId: { instagram, x, total } }. */
+const OVERRIDES = (() => { try { return JSON.parse(fs.readFileSync(new URL('./social-overrides.json', import.meta.url), 'utf8')); } catch { return {}; } })();
 export async function socialFollowers(stars) {
   const withQid = stars.filter((s) => s.qid);
-  if (!withQid.length) return {};
   const key = crypto.createHash('sha1').update(withQid.map((s) => s.qid).sort().join(',')).digest('hex').slice(0, 16);
-  const byQid = await cached(`social:${key}`, 7 * 24 * H, async () => {
-    const rows = await sparql(`SELECT ?s (MAX(?n) AS ?f) WHERE { VALUES ?s { ${withQid.map((s) => `wd:${s.qid}`).join(' ')} } ?s p:P8687 ?st. ?st ps:P8687 ?n. } GROUP BY ?s`);
-    return Object.fromEntries(rows.map((r) => [r.s.value.split('/').pop(), Number(r.f.value)]));
-  });
-  return Object.fromEntries(withQid.filter((s) => byQid[s.qid]).map((s) => [s.id, byQid[s.qid]]));
+  const byQid = withQid.length ? await cached(`social2:${key}`, 7 * 24 * H, async () => {
+    const rows = await sparql(`SELECT ?s ?n ?t ?ig ?x WHERE { VALUES ?s { ${withQid.map((s) => `wd:${s.qid}`).join(' ')} }
+      ?s p:P8687 ?st. ?st ps:P8687 ?n. OPTIONAL { ?st pq:P585 ?t } OPTIONAL { ?st pq:P2003 ?ig }
+      OPTIONAL { ?st pq:P6552 ?x1 } OPTIONAL { ?st pq:P2002 ?x2 } BIND(COALESCE(?x1, ?x2) AS ?x) }`);
+    const best = {};
+    for (const r of rows) {
+      const id = r.s.value.split('/').pop();
+      const platform = r.ig ? 'instagram' : r.x ? 'x' : null;
+      if (!platform) continue;
+      const t = r.t?.value || '';
+      const o = (best[id] ||= {});
+      if (!o[platform] || t > o[platform].t) o[platform] = { n: Number(r.n.value), t };
+    }
+    return Object.fromEntries(Object.entries(best).map(([q, o]) => [q, { instagram: o.instagram?.n || 0, x: o.x?.n || 0 }]));
+  }) : {};
+  const out = {};
+  for (const s of stars) {
+    const o = { instagram: 0, x: 0, ...(s.qid ? byQid[s.qid] : null), ...(OVERRIDES[s.id] || {}) };
+    if (o.instagram || o.x) out[s.id] = { ...o, total: o.instagram + o.x };
+  }
+  return out;
 }
