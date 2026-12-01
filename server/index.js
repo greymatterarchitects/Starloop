@@ -167,9 +167,10 @@ app.get('/api/news', wrap(async (req) => {
 // The same story often arrives twice (same link, or the same headline from two outlets): keep the first.
 function uniqueNews(items) {
   const seen = new Set();
+  // letters/digits in English and Indian scripts (Devanagari to Sinhala range) count; punctuation is ignored
   const key = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9ऀ-෿]+/g, ' ').trim();
   return (items || []).filter((n) => {
-    const u = String(n.url || '').split(/[?#]/)[0].replace(//+$/, ''), h = key(n.title).slice(0, 90);
+    const u = String(n.url || '').split(/[?#]/)[0].replace(/\/+$/, ''), h = key(n.title).slice(0, 90);
     if (seen.has(u) || (h && seen.has(h))) return false;
     seen.add(u); if (h) seen.add(h);
     return true;
