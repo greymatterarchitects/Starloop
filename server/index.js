@@ -86,7 +86,8 @@ app.get('/api/fanbase', wrap(async (req, res) => {
   await ensureFresh();
   // Only the top 80 by current popularity: a yearly-views lookup for every one of 500 stars would be slow.
   const ind = validIndustry(req.query.industry) ? req.query.industry : 'all';
-  const list = (ind !== 'all' ? await industryStars(ind, 'global') : await allStars('global')).slice(0, 80);
+  const everyone = ind !== 'all' ? await industryStars(ind, 'global') : await allStars('global');
+  const list = everyone.slice(0, 80);
   // 12-month views for those 80, saved as one item (Redis) and built within a time budget.
   let partial = false;
   const yearly = await cached(`yearly:${ind}`, 24 * 3600_000, async (prev) => {
@@ -99,10 +100,12 @@ app.get('/api/fanbase', wrap(async (req, res) => {
     return out;
   }, { partial: () => partial });
   // Instagram + X followers decide the order; stars without a known count follow, by StarLoop fans and readership.
-  const social = await within(socialFollowers(list), 8000, null);
+  // Looked up for the whole industry, so a big star who isn't trending this week still gets their place.
+  const social = await within(socialFollowers(everyone), 8000, null);
   // Follower lookup still running: let the CDN keep this answer only briefly.
   if (!social) res.set('Cache-Control', 'public, max-age=5, s-maxage=15');
-  const rows = list.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0, socialFollowers: social?.[s.id]?.total || 0, instagram: social?.[s.id]?.instagram || 0, x: social?.[s.id]?.x || 0 }));
+  const pool = [...list, ...everyone.slice(80).filter((s) => social?.[s.id])];
+  const rows = pool.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0, socialFollowers: social?.[s.id]?.total || 0, instagram: social?.[s.id]?.instagram || 0, x: social?.[s.id]?.x || 0 }));
   rows.sort((a, b) => b.socialFollowers - a.socialFollowers || b.followers - a.followers || b.members - a.members || b.yearlyViews - a.yearlyViews);
   return { stars: rows.slice(0, Number(req.query.limit) || 20) };
 }));
