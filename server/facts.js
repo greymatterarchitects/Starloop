@@ -53,6 +53,10 @@ export async function starFacts(star) {
 
 /** Next upcoming film (or the latest release within 60 days), with poster. */
 export async function nextRelease(star) {
+  return cached(`release:${star.id}:${new Date().toISOString().slice(0, 10)}`, 6 * H, () => findRelease(star));
+}
+
+async function findRelease(star) {
   const { films } = await starFacts(star);
   const today = new Date().toISOString().slice(0, 10);
   const recent = new Date(Date.now() - 60 * 86400_000).toISOString().slice(0, 10);
