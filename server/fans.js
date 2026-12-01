@@ -78,7 +78,7 @@ function userFromReq(req) {
 
 function publicUser(u) {
   if (!u) return null;
-  return { id: u.id, name: u.name, handle: u.handle, bio: u.bio, avatar: u.avatar, createdAt: u.createdAt };
+  return { id: u.id, name: u.name, handle: u.handle, bio: u.bio, avatar: u.avatar, createdAt: u.createdAt, tier: u.tier || null };
 }
 
 const pendingImages = [];
@@ -1035,6 +1035,8 @@ function settleReferral(uid) {
   const inviter = u.invitedBy;
   const paidBefore = Object.values(db.users).filter((x) => x.invitedBy === inviter && x.referralPaid && x.id !== uid).length;
   const kind = paidBefore ? 'referNext' : 'referFirst';
+  const paid = paidBefore + 1;
+  db.users[inviter].tier = TIERS.reduce((name, [min, label]) => (paid >= min && min > 0 ? label : name), null);
   addStars(inviter, kind, STARS[kind], u.name);
   notify(inviter, 'stars', `+${STARS[kind]} Stars: ${u.name} joined with your invite`, '/profile');
   save();
@@ -1107,6 +1109,116 @@ fanRouter.post('/admin/redeems/:id', route((req) => {
   notify(r.uid, 'stars', status === 'paid' ? `Rs ${r.rupees} sent to ${r.upi}` : `Your Rs ${r.rupees} redemption was declined; ${r.stars} Stars are back in your wallet`, '/profile');
   save();
   return { ok: true };
+}));
+
+/* ---------- Predictions: pick an answer, earn Stars when you're right, build a streak ----------
+   Automatic daily one per industry: "Who will be #1 trending tomorrow?" from today's top 3 (settled
+   the next day from the live ranking). Admins can also post custom questions and settle them by hand.
+   db.predictions[id] = { id, kind: 'trend'|'custom', industry, question, options: [{ id, label, image }],
+                          closesAt, answer, votes: { uid: optionId }, settledAt }
+   db.predStreak[uid] = { streak, best } */
+const dayIST = (offset = 0) => new Date(Date.now() + IST + offset * 864e5).toISOString().slice(0, 10);
+const endOfDayIST = (day) => new Date(`${day}T23:59:59+05:30`).toISOString();
+
+async function trendPrediction(ind, day) {
+  const id = `trend:${ind}:${day}`;
+  db.predictions ||= {};
+  if (!db.predictions[id] && day === dayIST()) {
+    const top = (await industryStars(ind, 'global')).slice(0, 3);
+    if (top.length < 3) return null;
+    db.predictions[id] = {
+      id, kind: 'trend', industry: ind, day, question: 'Who will be #1 trending tomorrow?',
+      options: top.map((s) => ({ id: s.id, label: s.name, image: s.image })),
+      closesAt: endOfDayIST(day), answer: null, votes: {}, settledAt: null,
+    };
+    save();
+  }
+  return db.predictions[id] || null;
+}
+
+function settle(p, answer) {
+  if (p.answer) return;
+  p.answer = answer; p.settledAt = now();
+  db.predStreak ||= {};
+  for (const [uid, pick] of Object.entries(p.votes)) {
+    const s = (db.predStreak[uid] ||= { streak: 0, best: 0 });
+    if (pick === answer) {
+      s.streak += 1; s.best = Math.max(s.best, s.streak);
+      award(uid, 'prediction', p.id, p.question);
+      notify(uid, 'prediction', `You called it! ${p.options.find((o) => o.id === answer)?.label} · +${STARS.prediction} Stars · ${s.streak} in a row`, '/');
+    } else s.streak = 0;
+  }
+  save();
+}
+
+// Settles yesterday's trend prediction from today's live ranking (the first visit of the day does it).
+async function settleTrend(ind) {
+  const p = db.predictions?.[`trend:${ind}:${dayIST(-1)}`];
+  if (!p || p.answer) return;
+  const ranked = await industryStars(ind, 'global');
+  const pos = (id) => { const i = ranked.findIndex((s) => s.id === id); return i < 0 ? 1e9 : i; };
+  const winner = p.options.slice().sort((a, b) => pos(a.id) - pos(b.id))[0];
+  settle(p, winner.id);
+}
+
+const predView = (p, uid) => p && ({
+  id: p.id, kind: p.kind, question: p.question, options: p.options, closesAt: p.closesAt,
+  open: !p.answer && new Date(p.closesAt) > new Date(), answer: p.answer,
+  counts: Object.fromEntries(p.options.map((o) => [o.id, Object.values(p.votes).filter((v) => v === o.id).length])),
+  total: Object.keys(p.votes).length, mine: uid ? p.votes[uid] || null : null,
+});
+
+fanRouter.get('/predictions', route(async (req) => {
+  const ind = BATTLE_INDUSTRIES.includes(req.query.industry) ? req.query.industry : 'tollywood';
+  await settleTrend(ind).catch(() => {});
+  const today = await trendPrediction(ind, dayIST()).catch(() => null);
+  const yesterday = db.predictions?.[`trend:${ind}:${dayIST(-1)}`] || null;
+  const custom = Object.values(db.predictions || {}).filter((p) => p.kind === 'custom' && (!p.industry || p.industry === ind) && (!p.answer || Date.now() - new Date(p.settledAt) < 3 * 864e5));
+  return {
+    today: predView(today, req.uid), yesterday: predView(yesterday, req.uid),
+    custom: custom.map((p) => predView(p, req.uid)),
+    streak: req.uid ? db.predStreak?.[req.uid] || { streak: 0, best: 0 } : null,
+    reward: STARS.prediction,
+  };
+}));
+
+fanRouter.post('/predictions/:id', route((req) => {
+  const uid = authed(req), p = db.predictions?.[req.params.id];
+  need(p, 'Prediction not found', 404);
+  need(!p.answer && new Date(p.closesAt) > new Date(), 'Predictions are closed for this one');
+  need(!p.votes[uid], 'You already made your pick');
+  need(p.options.some((o) => o.id === req.body?.option), 'Pick one of the options');
+  p.votes[uid] = req.body.option;
+  save();
+  return predView(p, uid);
+}));
+
+// Admin: post a custom prediction ("Will Peddi cross Rs 100 Cr on day 1?") and settle it later.
+fanRouter.post('/admin/predictions', route((req) => {
+  need(isAdmin(authed(req)), 'Admins only', 403);
+  const question = clean(req.body?.question, 140);
+  const options = (Array.isArray(req.body?.options) ? req.body.options : []).map((o) => clean(o, 60)).filter(Boolean).slice(0, 4);
+  need(question && options.length >= 2, 'Give a question and at least 2 options');
+  const closesAt = new Date(req.body?.closesAt || Date.now() + 864e5);
+  need(!isNaN(closesAt), 'Invalid close time');
+  const id = `custom:${newId()}`;
+  db.predictions ||= {};
+  db.predictions[id] = { id, kind: 'custom', industry: BATTLE_INDUSTRIES.includes(req.body?.industry) ? req.body.industry : null, question, options: options.map((label, i) => ({ id: `o${i}`, label, image: null })), closesAt: closesAt.toISOString(), answer: null, votes: {}, settledAt: null };
+  save();
+  return predView(db.predictions[id], req.uid);
+}));
+fanRouter.get('/admin/predictions', route((req) => {
+  need(isAdmin(authed(req)), 'Admins only', 403);
+  return Object.values(db.predictions || {}).filter((p) => p.kind === 'custom').reverse().map((p) => predView(p, null));
+}));
+fanRouter.post('/admin/predictions/:id/settle', route((req) => {
+  need(isAdmin(authed(req)), 'Admins only', 403);
+  const p = db.predictions?.[req.params.id];
+  need(p && p.kind === 'custom', 'Prediction not found', 404);
+  need(!p.answer, 'Already settled');
+  need(p.options.some((o) => o.id === req.body?.option), 'Pick the correct option');
+  settle(p, req.body.option);
+  return predView(p, null);
 }));
 
 /** #1 fan for several stars at once (for the Home trending tiles). ?ids=Prabhas,Allu_Arjun */

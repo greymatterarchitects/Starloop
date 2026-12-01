@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Palette, Brain, Camera, Crown, LogOut, Megaphone, MessageCircle, MessagesSquare, PenLine, Pencil, Ticket, Trophy , Cake, Flag, UsersRound } from 'lucide-react';
 import { fanGet, peekFan, fanPost, readImage, useFan } from '../fan.js';
-import { Avatar, BottomNavHome, Skel } from '../components/ui.jsx';
+import { Avatar, BottomNavHome, Skel, TierBadge } from '../components/ui.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 
@@ -56,6 +56,7 @@ export default function FanProfile() {
           <div><b>{p ? p.stats.followers : '–'}</b><small>Followers</small></div>
         </div>
         <h1 className="club-handle">{p ? `@${p.handle}` : <Skel w={120} h={16} />}</h1>
+        {p?.tier && <TierBadge tier={p.tier} big />}
         {p && <p className="club-role"><Trophy size={13} /> {p.stats.points} fan points · {p.stats.clubs} clubs</p>}
         <p className="club-bio">{p ? p.bio || (isMe ? 'Add a short bio so other fans know you.' : `${p.name} is a StarLoop fan.`) : <Skel h={30} />}</p>
         {p?.badges?.length > 0 && (

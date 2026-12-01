@@ -37,6 +37,43 @@ export default function Admin() {
         </tbody>
       </table>
       {!list.length && <p>No requests yet.</p>}
+      <AdminPredictions />
     </div>
+  );
+}
+
+function AdminPredictions() {
+  const [list, setList] = useState([]);
+  const [q, setQ] = useState('');
+  const [opts, setOpts] = useState('');
+  const [closes, setCloses] = useState('');
+  const [industry, setIndustry] = useState('');
+  const load = () => fanGet('/api/fans/admin/predictions').then(setList).catch(() => {});
+  useEffect(() => { load(); }, []);
+  const create = async (e) => {
+    e.preventDefault();
+    try {
+      await fanPost('/api/fans/admin/predictions', { question: q, options: opts.split(',').map((s) => s.trim()).filter(Boolean), closesAt: closes ? new Date(closes).toISOString() : undefined, industry: industry || undefined });
+      setQ(''); setOpts(''); setCloses(''); load();
+    } catch (err) { alert(err.message); }
+  };
+  const settle = async (id, option) => { if (!confirm('Settle with this answer? Correct fans get Stars.')) return; try { await fanPost(`/api/fans/admin/predictions/${encodeURIComponent(id)}/settle`, { option }); load(); } catch (err) { alert(err.message); } };
+  return (
+    <section className="admin__preds">
+      <h2>Custom predictions</h2>
+      <form onSubmit={create} className="admin__form">
+        <input className="sheet__input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Question, e.g. Will Peddi cross ₹100 Cr on day 1?" />
+        <input className="sheet__input" value={opts} onChange={(e) => setOpts(e.target.value)} placeholder="Options, comma separated: Yes, No" />
+        <label>Closes <input type="datetime-local" value={closes} onChange={(e) => setCloses(e.target.value)} /></label>
+        <select value={industry} onChange={(e) => setIndustry(e.target.value)}><option value="">All industries</option>{['tollywood', 'bollywood', 'kollywood', 'mollywood', 'sandalwood', 'hollywood'].map((x) => <option key={x}>{x}</option>)}</select>
+        <button className="club-btn club-btn--primary">Post prediction</button>
+      </form>
+      {list.map((p) => (
+        <div key={p.id} className="admin__pred">
+          <b>{p.question}</b> <small>{p.total} picks · closes {new Date(p.closesAt).toLocaleString('en-IN')}</small>
+          <div>{p.options.map((o) => <button key={o.id} className={`club-btn ${p.answer === o.id ? 'club-btn--primary' : ''}`} disabled={!!p.answer} onClick={() => settle(p.id, o.id)}>{o.label} ({p.counts[o.id] || 0})</button>)}</div>
+        </div>
+      ))}
+    </section>
   );
 }

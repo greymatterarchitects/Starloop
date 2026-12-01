@@ -179,3 +179,10 @@ export function AvatarStack({ people = [], max = 3, size = 30, total }) {
     </span>
   );
 }
+
+/** Invite tier badge (Bronze / Silver / Gold / Platinum Fan), shown next to a fan's name. */
+export function TierBadge({ tier, big = false }) {
+  if (!tier || tier === 'Fan') return null;
+  const k = tier.split(' ')[0].toLowerCase();
+  return <em className={`tier tier--${k} ${big ? 'tier--big' : ''}`} title={`${tier}: earned by inviting friends`}>★ {big ? tier : tier.split(' ')[0]}</em>;
+}

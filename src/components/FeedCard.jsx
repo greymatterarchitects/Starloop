@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Check, Forward, Heart, Megaphone, MessageCircle, Palette, Send, Sparkles, ThumbsUp } from 'lucide-react';
 import { timeAgo, useLocal } from '../api.js';
 import { fanPost } from '../fan.js';
-import { Avatar, Verified } from './ui.jsx';
+import { Avatar, Verified, TierBadge } from './ui.jsx';
 
 const enc = encodeURIComponent;
 
@@ -124,6 +124,7 @@ export function FanCard({ post, reason, fan, requireFan, onChange, showStar = tr
     <Link className="apost__author" to={`/fan/${post.user?.id}`}>
       <Avatar src={post.user?.avatar} name={post.user?.name} size={26} />
       <span>{post.user?.name}</span>
+      <TierBadge tier={post.user?.tier} />
       {isCampaign && <em className="apost__kind apost__kind--campaign"><Megaphone size={11} /> Campaign</em>}
       {isArt && <em className="apost__kind apost__kind--art"><Palette size={11} /> Fan art</em>}
     </Link>
