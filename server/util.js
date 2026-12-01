@@ -37,7 +37,7 @@ function refresh(key, ttlMs, fn, fallback, opts = {}) {
     try {
       const v = await fn(fallback?.v);
       // opts.partial(): result is unfinished; mark it as expiring in a minute so it gets completed soon.
-      const hit = { t: opts.partial?.(v) ? Date.now() - ttlMs + 60_000 : Date.now(), v };
+      const hit = { t: opts.partial?.(v) ? Date.now() - ttlMs + 20_000 : Date.now(), v };
       store.set(key, hit);
       if (redis && !opts.local) redis.set(rkey(key), hit, { px: ttlMs * STALE }).catch(() => {});
       return v;
@@ -69,6 +69,12 @@ export async function cached(key, ttlMs, fn, opts = {}) {
     return hit.v;
   }
   return refresh(key, ttlMs, fn, null, opts);
+}
+
+/** Marks a cached item as out of date, so the next read starts a refresh (and serves the old value meanwhile). */
+export function expire(key) {
+  const hit = store.get(key);
+  if (hit) hit.t = 0;
 }
 
 /** Waits at most `ms` for a slow lookup; past that returns `fallback` and lets the lookup finish

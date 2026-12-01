@@ -107,10 +107,12 @@ app.get('/api/industries', (req, res) =>
 );
 
 // Ranked stars – scores computed from live Wikimedia pageview data.
-app.get('/api/stars', wrap(async (req) => {
+app.get('/api/stars', wrap(async (req, res) => {
   const list = await starsFor(req.query.industry, scopeOf(req.query.scope));
   // All industries together: the top 100 (one industry: up to its full 500).
   const max = validIndustry(req.query.industry) ? 500 : 100;
+  // Still filling in view counts: let the CDN keep this answer for 30s only, so visitors get the finished list soon.
+  if (list.some((s) => !s.viewsAt)) res.set('Cache-Control', 'public, max-age=15, s-maxage=30, stale-while-revalidate=60');
   return { updatedAt: new Date().toISOString(), stars: list.slice(0, Math.min(Number(req.query.limit) || max, max)).map(({ bio, ...s }) => s) };
 }));
 

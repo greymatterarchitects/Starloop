@@ -1,12 +1,13 @@
 import crypto from 'node:crypto';
 import { INDUSTRIES, INDUSTRY_IDS } from './industries.js';
-import { cached, chunk, clamp, getJson, limiter } from './util.js';
+import { cached, chunk, clamp, expire, getJson, limiter } from './util.js';
+import { waitUntil } from '@vercel/functions';
 import { discoveredStars } from './discover.js';
 import { tmdbPortrait } from './portraits.js';
 
 const H = 3600_000;
 const wikiLimit = limiter(6);
-const pvLimit = limiter(5); // pageviews come from a different Wikimedia service (REST API), so they get their own queue
+const pvLimit = limiter(20); // pageviews come from a different Wikimedia service (REST API), so they get their own queue
 
 const ROLE_WORDS = [
   ['actress', 'Actress'], ['actor', 'Actor'], ['producer', 'Producer'], ['director', 'Director'],
@@ -160,7 +161,8 @@ const byDeadline = (p, until) => Promise.race([p, new Promise((r) => setTimeout(
 
 export async function industryStars(id, scope = 'global') {
   let partial = false;
-  return cached(`stars:v4:${id}:${scope}:${INDUSTRIES[id].roster.length}`, 2 * H, async (previous) => {
+  const key = `stars:v4:${id}:${scope}:${INDUSTRIES[id].roster.length}`;
+  return cached(key, 2 * H, async (previous) => {
     const before = new Map((Array.isArray(previous) ? previous : []).map((r) => [r.id, r]));
     const ind = INDUSTRIES[id];
     const list = await roster(id);
@@ -203,11 +205,19 @@ export async function industryStars(id, scope = 'global') {
     }
     need.sort((a, b) => (a.viewsAt || 0) - (b.viewsAt || 0));
     const until = Date.now() + BUILD_BUDGET_MS;
-    await Promise.all(need.map(async (r) => {
-      const series = await byDeadline(pageviews(r.source, r._page).catch(() => null), until);
+    const lookups = need.map((r) => pageviews(r.source, r._page).catch(() => null));
+    await Promise.all(need.map(async (r, i) => {
+      const series = await byDeadline(lookups[i], until);
       if (series) Object.assign(r, scoreFrom(series, r._ceiling), { viewsAt: Date.now() });
       else partial = true;
     }));
+    // Lookups still running keep going after we answer; once they land (they're now in memory),
+    // rebuild once more so the saved list is completed without waiting for another visitor.
+    const scored = rows.filter((r) => r.viewsAt).length;
+    const scoredBefore = [...before.values()].filter((r) => r.viewsAt).length;
+    if (partial && scored > scoredBefore) {
+      waitUntil(Promise.allSettled(lookups).then(() => { expire(key); return industryStars(id, scope); }).catch(() => {}));
+    }
     const ready = rows.map(({ _page, _ceiling, ...r }) => r);
 
     // A rebuild that lost most stars (e.g. Wikipedia refusing requests) keeps the previous list instead.
