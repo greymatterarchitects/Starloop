@@ -13,6 +13,8 @@ const enc = encodeURIComponent;
  *      | { type: 'fan', post, reason }
  */
 export default function FeedCard({ item, fan, requireFan, onChange, stars = [] }) {
+  // A news item without its star (or a post that was removed) is skipped instead of breaking the page.
+  if (!item || (item.type === 'news' ? !item.star || !item.title : !item.post)) return null;
   return item.type === 'news'
     ? <NewsCard item={item} fan={fan} requireFan={requireFan} onChange={onChange} stars={stars} />
     : <FanCard post={item.post} reason={item.reason} fan={fan} requireFan={requireFan} onChange={onChange} />;

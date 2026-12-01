@@ -12,6 +12,7 @@ import StarClub from './pages/StarClub.jsx';
 import FanProfile from './pages/FanProfile.jsx';
 import Party from './pages/Party.jsx';
 import { StoryProvider } from './components/StoryViewer.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -20,6 +21,7 @@ export default function App() {
     <StoryProvider>
       <div className="stage">
         <div className="app">
+          <ErrorBoundary key={pathname}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/discover" element={<Navigate to="/clubs" replace />} />
@@ -39,6 +41,7 @@ export default function App() {
             <Route path="/party/:id" element={<Party />} />
             <Route path="*" element={<Home />} />
           </Routes>
+          </ErrorBoundary>
         </div>
       </div>
     </StoryProvider>
