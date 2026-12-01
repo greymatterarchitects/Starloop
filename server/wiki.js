@@ -6,6 +6,7 @@ import { tmdbPortrait } from './portraits.js';
 
 const H = 3600_000;
 const wikiLimit = limiter(6);
+const pvLimit = limiter(10); // pageviews come from a different Wikimedia service (REST API), so they get their own queue
 
 const ROLE_WORDS = [
   ['actress', 'Actress'], ['actor', 'Actor'], ['producer', 'Producer'], ['director', 'Director'],
@@ -25,10 +26,13 @@ function rolesFrom(text = '') {
 
 const cleanImg = (u) => (u ? u.replace(/\?utm_[^]*$/, '') : null);
 
-/** Live Wikipedia profile data (photo, description, intro, regional-language title) for a set of titles. */
-export async function wikiProfiles(titles, regionalLang) {
+/** Live Wikipedia profile data (photo, description, intro, regional-language title) for a set of titles.
+ *  Batches run in parallel. With `until` (a timestamp), batches not finished by then are skipped;
+ *  out.__skipped counts skipped batches so callers can treat the result as unfinished. */
+export async function wikiProfiles(titles, regionalLang, until = Infinity) {
   const out = {};
-  for (const group of chunk(titles, 20)) {
+  let skipped = 0;
+  await Promise.all(chunk(titles, 20).map(async (group) => {
     const params = new URLSearchParams({
       action: 'query', format: 'json', formatversion: '2', redirects: '1',
       prop: 'pageimages|description|extracts|langlinks|pageprops', ppprop: 'wikibase_item',
@@ -38,8 +42,10 @@ export async function wikiProfiles(titles, regionalLang) {
     });
     if (regionalLang) params.set('lllang', regionalLang);
     let j;
-    try { j = await wikiLimit(() => getJson(`https://en.wikipedia.org/w/api.php?${params}`)); }
-    catch (e) { console.warn('profiles batch skipped:', e.message.slice(0, 80)); continue; } // one bad batch must not sink the whole list
+    try {
+      j = await wikiLimit(async () => (Date.now() > until ? null : getJson(`https://en.wikipedia.org/w/api.php?${params}`)));
+      if (!j) { skipped++; return; }
+    } catch (e) { skipped++; console.warn('profiles batch skipped:', e.message.slice(0, 80)); return; } // one bad batch must not sink the whole list
     const q = j.query || {};
     const norm = Object.fromEntries((q.normalized || []).map((n) => [n.from, n.to]));
     const redir = Object.fromEntries((q.redirects || []).map((n) => [n.from, n.to]));
@@ -60,7 +66,8 @@ export async function wikiProfiles(titles, regionalLang) {
         wikiUrl: `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, '_'))}`,
       };
     }
-  }
+  }));
+  if (skipped) out.__skipped = skipped;
   return out;
 }
 
@@ -85,7 +92,7 @@ export async function pageviews(project, title) {
     const art = encodeURIComponent(title.replace(/ /g, '_'));
     const url = `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/${project}/all-access/user/${art}/daily/${ymd(start)}00/${ymd(end)}00`;
     try {
-      const j = await wikiLimit(() => getJson(url));
+      const j = await pvLimit(() => getJson(url));
       return (j.items || []).map((i) => ({ day: i.timestamp.slice(0, 8), views: i.views }));
     } catch {
       return [];
@@ -139,24 +146,25 @@ export async function roster(id) {
 export async function industryProfiles(id, titles) {
   const ind = INDUSTRIES[id];
   const sig = crypto.createHash('sha1').update(titles.join('|')).digest('hex').slice(0, 16);
-  return cached(`profiles:${id}:${sig}`, 12 * H, () => wikiProfiles(titles, ind.lang));
+  return cached(`profiles:${id}:${sig}`, 12 * H, () => wikiProfiles(titles, ind.lang, Date.now() + 25_000), { partial: (v) => v?.__skipped > 0 });
 }
 
 /** Ranked stars for an industry. scope: 'india' (regional-language Wikipedia readers) | 'global' (English Wikipedia). */
 // A full roster (up to 500 stars) needs one pageviews call per star. Builds get a time budget so a
 // request never runs into the 60s serverless limit: stars not reached yet keep their previous score,
 // and the list is marked unfinished so it is completed in the background a minute later.
-const BUILD_BUDGET_MS = 22_000;
+const BUILD_BUDGET_MS = 18_000;
 const byDeadline = (p, until) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), Math.max(0, until - Date.now())))]);
 
 export async function industryStars(id, scope = 'global') {
   let partial = false;
   return cached(`stars:${id}:${scope}:${INDUSTRIES[id].roster.length}`, 2 * H, async (previous) => {
-    const until = Date.now() + BUILD_BUDGET_MS;
     const before = new Map((Array.isArray(previous) ? previous : []).map((r) => [r.id, r]));
     const ind = INDUSTRIES[id];
     const list = await roster(id);
     const profiles = await industryProfiles(id, list.map((x) => x.title));
+    if (profiles.__skipped) partial = true;
+    const until = Date.now() + BUILD_BUDGET_MS;
     const seenPages = new Set();
     const rows = await Promise.all(
       list.map(async ({ name, title, newsQuery, discovered }) => {
@@ -187,7 +195,10 @@ export async function industryStars(id, scope = 'global') {
         };
       }),
     );
-    return rows.filter(Boolean).sort((a, b) => b.score - a.score || b.weeklyViews - a.weeklyViews).map((r, i) => ({ ...r, rank: i + 1 }));
+    const ready = rows.filter(Boolean);
+    // A rebuild that lost most stars (e.g. Wikipedia refusing requests) keeps the previous list instead.
+    if (before.size && ready.length < before.size * 0.8) { partial = true; return previous; }
+    return ready.sort((a, b) => b.score - a.score || b.weeklyViews - a.weeklyViews).map((r, i) => ({ ...r, rank: i + 1 }));
   }, { partial: () => partial });
 }
 

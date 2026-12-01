@@ -1,3 +1,4 @@
+import { waitUntil } from '@vercel/functions';
 import { redis } from './storage.js';
 const UA = 'StarLoop/1.0 (local development app)';
 
@@ -63,7 +64,8 @@ export async function cached(key, ttlMs, fn, opts = {}) {
     } catch { /* Redis down: fall through to a live fetch */ }
   }
   if (hit) {
-    if (Date.now() - hit.t >= ttlMs) refresh(key, ttlMs, fn, hit, opts).catch(() => {});
+    // waitUntil keeps a Vercel function alive after it has answered, so the refresh actually finishes.
+    if (Date.now() - hit.t >= ttlMs) waitUntil(refresh(key, ttlMs, fn, hit, opts).catch(() => {}));
     return hit.v;
   }
   return refresh(key, ttlMs, fn, null, opts);
