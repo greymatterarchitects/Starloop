@@ -154,6 +154,7 @@ export async function industryProfiles(id, titles) {
 // request never runs into the 60s serverless limit: stars not reached yet keep their previous score,
 // and the list is marked unfinished so it is completed in the background a minute later.
 const BUILD_BUDGET_MS = 18_000;
+const NO_VIEWS = { trend: 0, engagement: 0, score: 0, weeklyViews: 0, growthPct: 0, viewsAt: 0 }; // not fetched yet: sorts last
 const byDeadline = (p, until) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), Math.max(0, until - Date.now())))]);
 
 export async function industryStars(id, scope = 'global') {
@@ -164,9 +165,9 @@ export async function industryStars(id, scope = 'global') {
     const list = await roster(id);
     const profiles = await industryProfiles(id, list.map((x) => x.title));
     if (profiles.__skipped) partial = true;
-    const until = Date.now() + BUILD_BUDGET_MS;
     const seenPages = new Set();
-    const rows = await Promise.all(
+    // 1) Who is in the list (profile data only).
+    const rows = (await Promise.all(
       list.map(async ({ name, title, newsQuery, discovered }) => {
         const p = profiles[title];
         if (!p || seenPages.has(p.title)) return null;
@@ -177,25 +178,37 @@ export async function industryStars(id, scope = 'global') {
           if ((await curatedHome()).get(p.title)) return null; // already headlining an industry
         }
         const useRegional = scope === 'india' && p.regionalTitle;
-        const project = useRegional ? `${ind.lang}.wikipedia` : 'en.wikipedia';
-        const series = await byDeadline(pageviews(project, useRegional ? p.regionalTitle : p.title), until);
-        let s;
-        if (series) s = scoreFrom(series, useRegional ? 10_000 : 1_000_000);
-        else {
-          partial = true;
-          const old = before.get(title);
-          s = old ? { trend: old.trend, engagement: old.engagement, score: old.score, weeklyViews: old.weeklyViews, growthPct: old.growthPct } : scoreFrom([], 1);
-        }
         return {
           id: title, name, fullName: p.title.replace(/ \(.*\)$/, ''), industry: id, industryLabel: ind.label,
           role: rolesFrom(`${p.description}. ${p.extract}`), description: p.description, bio: p.extract,
           image: p.image, imageOriginal: p.imageOriginal, wikiUrl: p.wikiUrl, qid: p.qid,
           portrait: (await tmdbPortrait(p.title.replace(/ (.*)$/, ''))) || null,
-          newsQuery: newsQuery || name, discovered, source: project, ...s,
+          newsQuery: newsQuery || name, discovered,
+          source: useRegional ? `${ind.lang}.wikipedia` : 'en.wikipedia',
+          _page: useRegional ? p.regionalTitle : p.title, _ceiling: useRegional ? 10_000 : 1_000_000,
         };
       }),
-    );
-    const ready = rows.filter(Boolean);
+    )).filter(Boolean);
+    if (!rows.length) throw new Error(`No profiles for ${id} yet`); // never cache an empty list
+
+    // 2) View counts: reuse ones fetched in the last 6 hours, fetch the rest (stars with no data first).
+    const now = Date.now();
+    const keep = (o) => ({ trend: o.trend, engagement: o.engagement, score: o.score, weeklyViews: o.weeklyViews, growthPct: o.growthPct, viewsAt: o.viewsAt });
+    const need = [];
+    for (const r of rows) {
+      const old = before.get(r.id);
+      if (old?.viewsAt && old.source === r.source && now - old.viewsAt < 6 * H) Object.assign(r, keep(old));
+      else { Object.assign(r, old?.viewsAt && old.source === r.source ? keep(old) : NO_VIEWS); need.push(r); }
+    }
+    need.sort((a, b) => (a.viewsAt || 0) - (b.viewsAt || 0));
+    const until = Date.now() + BUILD_BUDGET_MS;
+    await Promise.all(need.map(async (r) => {
+      const series = await byDeadline(pageviews(r.source, r._page), until);
+      if (series) Object.assign(r, scoreFrom(series, r._ceiling), { viewsAt: Date.now() });
+      else partial = true;
+    }));
+    const ready = rows.map(({ _page, _ceiling, ...r }) => r);
+
     // A rebuild that lost most stars (e.g. Wikipedia refusing requests) keeps the previous list instead.
     if (before.size && ready.length < before.size * 0.8) { partial = true; return previous; }
     return ready.sort((a, b) => b.score - a.score || b.weeklyViews - a.weeklyViews).map((r, i) => ({ ...r, rank: i + 1 }));
