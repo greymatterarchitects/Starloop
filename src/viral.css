@@ -101,3 +101,11 @@ html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body {
 .admin__table { width: 100%; border-collapse: collapse; font: 13px var(--sans); }
 .admin__table th, .admin__table td { padding: 8px; border-bottom: 1px solid rgba(0,0,0,.08); text-align: left; vertical-align: top; }
 .admin__table tr.is-paid { opacity: .6; }
+.battle__result { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 16px; background: linear-gradient(100deg, rgba(255,214,102,.35), rgba(255,255,255,.6)); }
+.battle__result p { flex: 1; margin: 0; font: 600 12.5px/1.35 var(--sans); color: var(--ink); }
+.battle__result p svg { color: #f59f00; vertical-align: -2px; }
+.battle__result small { font-weight: 500; color: #6a5b7a; }
+.battle__result-ring { border-radius: 50%; padding: 2px; background: conic-gradient(#ffd56b, #f5a623, #ffe8a3, #ffd56b); }
+.fdfs__cities { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.fdfs__cities span { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.18); font: 500 11px var(--sans); color: inherit; }
+.fdfs__cities b { font-weight: 800; }

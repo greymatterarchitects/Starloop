@@ -19,6 +19,7 @@ export default function BattleCard({ industry, fan, requireFan }) {
   const [data, setData] = useState(() => peekFan(`/api/fans/battle?industry=${industry}`));
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
+  const [sharingResult, setSharingResult] = useState(false);
   const { t } = useT();
   const load = useCallback(() => fanGet(`/api/fans/battle?industry=${industry}`).then(setData).catch((e) => setErr(e.message)), [industry, fan.id]);
   useEffect(() => { setData(null); load(); const t = setInterval(load, 15000); return () => clearInterval(t); }, [load]);
@@ -31,7 +32,12 @@ export default function BattleCard({ industry, fan, requireFan }) {
   if (!b) return null;
   const total = b.a.weighted + b.b.weighted;
   const pa = total ? Math.round((b.a.weighted / total) * 100) : 50;
-  const lastWinner = data.last && data.last.a.weighted !== data.last.b.weighted ? (data.last.a.weighted > data.last.b.weighted ? data.last.a : data.last.b) : null;
+  const L = data.last;
+  const lastTotal = L ? L.a.weighted + L.b.weighted : 0;
+  const lastWinner = L && lastTotal && L.a.weighted !== L.b.weighted ? (L.a.weighted > L.b.weighted ? L.a : L.b) : null;
+  const lastLoser = lastWinner && (lastWinner === L.a ? L.b : L.a);
+  const winPct = lastWinner ? Math.round((lastWinner.weighted / lastTotal) * 100) : 0;
+  const weekNo = L ? Math.ceil(((new Date(L.week) - new Date(new Date(L.week).getFullYear(), 0, 1)) / 864e5 + 1) / 7) : 0;
   const side = (k) => {
     const s = b[k];
     const mine = b.myVote === k;
@@ -74,7 +80,25 @@ export default function BattleCard({ industry, fan, requireFan }) {
           />
         </Suspense>
       )}
-      {lastWinner && <p className="battle__last"><Trophy size={13} /> {t('Last week’s champion:')} <Link to={`/star/${enc(lastWinner.id)}`}>{lastWinner.name}</Link></p>}
+      {lastWinner && (
+        <div className="battle__result">
+          <span className="battle__result-ring"><Avatar src={lastWinner.image} name={lastWinner.name} size={40} /></span>
+          <p><Trophy size={13} /> {t('Last week’s champion:')} <Link to={`/star/${enc(lastWinner.id)}`}>{lastWinner.name}</Link><br />
+            <small>{t('won {p}% to {q}% against {name}', { p: winPct, q: 100 - winPct, name: lastLoser.name })}</small></p>
+          <button type="button" className="share-chip" onClick={() => setSharingResult(true)}><Share2 size={13} /> {t('Share result')}</button>
+        </div>
+      )}
+      {sharingResult && lastWinner && (
+        <Suspense fallback={null}>
+          <ShareSheet
+            onClose={() => setSharingResult(false)}
+            filename={`starloop-result-${L.week}.png`}
+            card={{ eyebrow: `Star vs Star · Week ${weekNo} result`, image: lastWinner.image, image2: lastLoser.image, big: `${winPct}%`, title: `${lastWinner.name} wins!`, sub: `Beat ${lastLoser.name} ${winPct}%–${100 - winPct}% · ${L.a.votes + L.b.votes} fans voted`, footer: 'New battle is live on StarLoop' }}
+            text={`🏆 ${lastWinner.name} beat ${lastLoser.name} ${winPct}%–${100 - winPct}% in this week's Star vs Star! New battle is live, vote now:`}
+            url={shareLink('battle', lastWinner.id, { vs: lastLoser.name })}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

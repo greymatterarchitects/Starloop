@@ -151,13 +151,27 @@ function fanScores(star) {
 
 /** After any engagement, tell fans who climbed to a new best rank (top 10) in that club. */
 function rankAlerts(star, starName) {
-  fanScores(star).slice(0, 10).forEach((f, i) => {
+  const link = `/star/${encodeURIComponent(star)}?share=rank`; // opens the rank card ready to share
+  const top = fanScores(star).slice(0, 10);
+  db.curRank ||= {};
+  top.forEach((f, i) => {
     const key = `${star}|${f.user.id}`;
     const best = db.bestRank[key];
     if (best === undefined || i + 1 < best) {
       db.bestRank[key] = i + 1;
-      if (best !== undefined || i === 0) notify(f.user.id, 'rank', `You're now #${i + 1} in ${starName || star}'s Top Fans`, `/star/${encodeURIComponent(star)}`);
+      if (best !== undefined || i === 0) notify(f.user.id, 'rank', `You're now #${i + 1} in ${starName || star}'s Top Fans. Share your fan card!`, link);
     }
+    // Overtaken: tell the fan who just got passed (at most once a day per star), so they come back to win it back.
+    const was = db.curRank[key];
+    if (was && i + 1 > was) {
+      const passer = top[was - 1]?.user;
+      const dayKey = `drop:${key}:${new Date().toISOString().slice(0, 10)}`;
+      if (passer && passer.id !== f.user.id && !db.curRank[dayKey]) {
+        db.curRank[dayKey] = 1;
+        notify(f.user.id, 'rank', `${passer.name} just passed you for #${was} in ${starName || star}'s Top Fans. Take it back!`, `/star/${encodeURIComponent(star)}`);
+      }
+    }
+    db.curRank[key] = i + 1;
   });
 }
 
@@ -416,6 +430,9 @@ fanRouter.get('/club/:starId/release', route(async (req) => {
     going: fans.filter((f) => f.status === 'going').length,
     watched: fans.filter((f) => f.status === 'watched').length,
     fdfs: fans.filter((f) => f.fdfs).length,
+    // Fans going, by city (from fans who shared their location), biggest first.
+    cities: Object.entries(fans.filter((f) => f.status === 'going' && f.city).reduce((m, f) => ({ ...m, [f.city]: (m[f.city] || 0) + 1 }), {}))
+      .map(([city, n]) => ({ city, n })).sort((a, b) => b.n - a.n).slice(0, 6),
     rating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
     ratings: ratings.length,
     mine,
@@ -439,7 +456,8 @@ fanRouter.post('/club/:starId/release/:filmQid', route(async (req) => {
     // FDFS = marked "going" before release, or "watched" on the release day itself (India time).
     const today = new Date(Date.now() + IST).toISOString().slice(0, 10);
     const fdfs = !!film.date && ((status === 'going' && today <= film.date) || (status === 'watched' && today === film.date) || !!c.fans[uid]?.fdfs);
-    c.fans[uid] = { status, rating: r, at: now(), fdfs };
+    const city = clean(String(req.body?.city || '').replace(/^Nears+/i, ''), 40) || c.fans[uid]?.city || null;
+    c.fans[uid] = { status, rating: r, at: now(), fdfs, city };
   }
   rankAlerts(starId, star.name);
   save();

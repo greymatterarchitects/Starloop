@@ -1,6 +1,7 @@
+import { useCity } from '../location.js';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Brain, CalendarClock, Camera, Check, Clapperboard, Megaphone, MessageCircle, Palette, PartyPopper, Plus, Share2, Star, Ticket, Trophy, Users, X } from 'lucide-react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, Brain, CalendarClock, Camera, Check, Clapperboard, MapPin, Megaphone, MessageCircle, Palette, PartyPopper, Plus, Share2, Star, Ticket, Trophy, Users, X } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
 import { fanGet, peekFan, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, ErrorNote, Skel, Verified } from '../components/ui.jsx';
@@ -39,6 +40,9 @@ export default function StarClub() {
   const [need, setNeed] = useState(null);
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
+  // Rank alerts link here with ?share=rank: open the fan card ready to share.
+  const [params, setParams] = useSearchParams();
+  useEffect(() => { if (params.get('share') === 'rank' && club?.myRank) { setSharing(true); params.delete('share'); setParams(params, { replace: true }); } }, [club?.myRank]);
 
   const meta = s ? { starName: s.name, starImage: s.image } : {};
   const act = async (fn) => {
@@ -212,7 +216,9 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
   const selfie = useRef(null);
   const released = film && film.date && !cd;
   const mine = rel?.mine;
-  const check = (status, rating) => act(async () => { await fanPost(`/api/fans/club/${enc(starId)}/release/${film.qid}`, { status, rating }); await load(); setPickRating(false); });
+  const { city } = useCity();
+  const [cdShare, setCdShare] = useState(false);
+  const check = (status, rating) => act(async () => { await fanPost(`/api/fans/club/${enc(starId)}/release/${film.qid}`, { status, rating, city: city || '' }); await load(); setPickRating(false); });
 
   if (!rel) return <div className="release release--loading"><Skel h={88} r={20} /></div>;
   if (!film) return <div className="release release--none"><CalendarClock size={18} /><span>{t('No upcoming release announced yet')}</span></div>;
@@ -239,12 +245,25 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
         {film.date && (
           <div className="fdfs">
             <span className="fdfs__count"><Ticket size={12} /> {t('{n} in the FDFS gang', { n: rel.fdfs || 0 })}</span>
+            {rel.cities?.length > 0 && <span className="fdfs__cities">{rel.cities.map((x) => <span key={x.city}><MapPin size={11} /> {x.city} <b>{x.n}</b></span>)}</span>}
             <div className="fdfs__actions">
               {mine?.status === 'going' && !released && <button type="button" className="share-chip" onClick={() => setFdfsShare({})}><Share2 size={13} /> {t("I'm going FDFS")}</button>}
+              {cd && <button type="button" className="share-chip" onClick={() => setCdShare(true)}><Share2 size={13} /> {t('Share countdown')}</button>}
               <button type="button" className="share-chip" onClick={() => selfie.current.click()}><Camera size={13} /> {t('Theatre selfie frame')}</button>
             </div>
             <input ref={selfie} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setFdfsShare({ photo: await readImage(f, 1600) }); }} />
           </div>
+        )}
+        {cdShare && star && cd && (
+          <Suspense fallback={null}>
+            <ShareSheet
+              onClose={() => setCdShare(false)}
+              filename={`starloop-countdown-${film.qid}.png`}
+              card={{ eyebrow: 'Countdown', image: film.poster || star.image, big: `${cd.d}`, title: `${cd.d === 1 ? 'day' : 'days'} to ${film.title}`, sub: `${star.name} · ${rel.going} fans going${rel.cities?.[0] ? ` · ${rel.cities[0].city} leads` : ''}`, footer: 'Join the FDFS gang on StarLoop' }}
+              text={`${cd.d} days to ${film.title}! 🎬 ${rel.going} fans are going. Join the FDFS gang:`}
+              url={shareLink('fdfs', star.id, { film: film.title })}
+            />
+          </Suspense>
         )}
         {fdfsShare && star && (
           <Suspense fallback={null}>
