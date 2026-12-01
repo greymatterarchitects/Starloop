@@ -82,7 +82,7 @@ app.get('/api/portraits', wrap(async (req) => {
 }));
 
 // Stars ordered by fan base: StarLoop followers, then club members, then 12-month Wikipedia readership.
-app.get('/api/fanbase', wrap(async (req) => {
+app.get('/api/fanbase', wrap(async (req, res) => {
   await ensureFresh();
   // Only the top 80 by current popularity: a yearly-views lookup for every one of 500 stars would be slow.
   const ind = validIndustry(req.query.industry) ? req.query.industry : 'all';
@@ -99,8 +99,10 @@ app.get('/api/fanbase', wrap(async (req) => {
     return out;
   }, { partial: () => partial });
   // Instagram + X followers decide the order; stars without a known count follow, by StarLoop fans and readership.
-  const social = await within(socialFollowers(list), 8000, {});
-  const rows = list.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0, socialFollowers: social[s.id]?.total || 0, instagram: social[s.id]?.instagram || 0, x: social[s.id]?.x || 0 }));
+  const social = await within(socialFollowers(list), 8000, null);
+  // Follower lookup still running: let the CDN keep this answer only briefly.
+  if (!social) res.set('Cache-Control', 'public, max-age=5, s-maxage=15');
+  const rows = list.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0, socialFollowers: social?.[s.id]?.total || 0, instagram: social?.[s.id]?.instagram || 0, x: social?.[s.id]?.x || 0 }));
   rows.sort((a, b) => b.socialFollowers - a.socialFollowers || b.followers - a.followers || b.members - a.members || b.yearlyViews - a.yearlyViews);
   return { stars: rows.slice(0, Number(req.query.limit) || 20) };
 }));
