@@ -27,17 +27,18 @@ export async function starFacts(star) {
   if (!star?.qid) return { films: [], birth: null, birthplace: null };
   return cached(`facts:${star.qid}`, 12 * H, async () => {
     const [filmRows, bio] = await Promise.all([
-      sparql(`SELECT ?film ?filmLabel (MIN(?d) AS ?date) ?article WHERE {
+      sparql(`SELECT ?film (SAMPLE(?l) AS ?filmLabel) (MIN(?d) AS ?date) (SAMPLE(?a) AS ?article) WHERE {
         ?film wdt:P161 wd:${star.qid}; wdt:P31 wd:Q11424. OPTIONAL { ?film wdt:P577 ?d }
-        OPTIONAL { ?article schema:about ?film; schema:isPartOf <https://en.wikipedia.org/> }
-        SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } GROUP BY ?film ?filmLabel ?article`),
+        OPTIONAL { ?film rdfs:label ?l. FILTER(LANG(?l) = "en") }
+        OPTIONAL { ?a schema:about ?film; schema:isPartOf <https://en.wikipedia.org/> }
+      } GROUP BY ?film`),
       sparql(`SELECT ?b ?placeLabel WHERE { OPTIONAL { wd:${star.qid} wdt:P569 ?b } OPTIONAL { wd:${star.qid} wdt:P19 ?place }
         SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT 1`),
     ]);
     const films = filmRows
       .map((b) => ({
         qid: b.film.value.split('/').pop(),
-        title: b.filmLabel.value,
+        title: b.filmLabel?.value || b.film.value.split('/').pop(),
         date: b.date?.value?.slice(0, 10) || null,
         wikiTitle: b.article ? decodeURIComponent(b.article.value.split('/wiki/')[1]) : null,
       }))

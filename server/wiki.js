@@ -6,7 +6,7 @@ import { tmdbPortrait } from './portraits.js';
 
 const H = 3600_000;
 const wikiLimit = limiter(6);
-const pvLimit = limiter(10); // pageviews come from a different Wikimedia service (REST API), so they get their own queue
+const pvLimit = limiter(5); // pageviews come from a different Wikimedia service (REST API), so they get their own queue
 
 const ROLE_WORDS = [
   ['actress', 'Actress'], ['actor', 'Actor'], ['producer', 'Producer'], ['director', 'Director'],
@@ -94,8 +94,9 @@ export async function pageviews(project, title) {
     try {
       const j = await pvLimit(() => getJson(url));
       return (j.items || []).map((i) => ({ day: i.timestamp.slice(0, 8), views: i.views }));
-    } catch {
-      return [];
+    } catch (e) {
+      if (/HTTP 404/.test(e.message)) return []; // page has no views recorded: genuinely zero
+      throw e; // busy/failed: not cached, so it is retried on the next build
     }
   }, { local: true });
 }
@@ -159,7 +160,7 @@ const byDeadline = (p, until) => Promise.race([p, new Promise((r) => setTimeout(
 
 export async function industryStars(id, scope = 'global') {
   let partial = false;
-  return cached(`stars:v3:${id}:${scope}:${INDUSTRIES[id].roster.length}`, 2 * H, async (previous) => {
+  return cached(`stars:v4:${id}:${scope}:${INDUSTRIES[id].roster.length}`, 2 * H, async (previous) => {
     const before = new Map((Array.isArray(previous) ? previous : []).map((r) => [r.id, r]));
     const ind = INDUSTRIES[id];
     const list = await roster(id);
@@ -203,7 +204,7 @@ export async function industryStars(id, scope = 'global') {
     need.sort((a, b) => (a.viewsAt || 0) - (b.viewsAt || 0));
     const until = Date.now() + BUILD_BUDGET_MS;
     await Promise.all(need.map(async (r) => {
-      const series = await byDeadline(pageviews(r.source, r._page), until);
+      const series = await byDeadline(pageviews(r.source, r._page).catch(() => null), until);
       if (series) Object.assign(r, scoreFrom(series, r._ceiling), { viewsAt: Date.now() });
       else partial = true;
     }));

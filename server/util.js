@@ -75,7 +75,7 @@ export async function cached(key, ttlMs, fn, opts = {}) {
  *  in the background (so its cache is filled for the next visitor). */
 export async function within(p, ms, fallback) {
   waitUntil(Promise.resolve(p).catch(() => {}));
-  return Promise.race([p, new Promise((r) => setTimeout(() => r(fallback), ms))]);
+  return Promise.race([Promise.resolve(p).catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), ms))]);
 }
 
 export function limiter(n) {
