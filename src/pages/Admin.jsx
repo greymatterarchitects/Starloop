@@ -37,7 +37,7 @@ export default function Admin() {
         </tbody>
       </table>
       {!list.length && <p>No requests yet.</p>}
-      <AdminPredictions />
+
     </div>
   );
 }

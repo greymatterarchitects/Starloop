@@ -161,8 +161,20 @@ app.get('/api/sources', wrap(async () => {
 app.get('/api/news', wrap(async (req) => {
   const q = String(req.query.q || '').slice(0, 120);
   if (!q) return [];
-  return news(q, Math.min(Number(req.query.limit) || 12, 30), String(req.query.name || '').slice(0, 80) || null);
+  return uniqueNews(await news(q, Math.min(Number(req.query.limit) || 12, 30), String(req.query.name || '').slice(0, 80) || null));
 }));
+
+// The same story often arrives twice (same link, or the same headline from two outlets): keep the first.
+function uniqueNews(items) {
+  const seen = new Set();
+  const key = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9ऀ-෿]+/g, ' ').trim();
+  return (items || []).filter((n) => {
+    const u = String(n.url || '').split(/[?#]/)[0].replace(//+$/, ''), h = key(n.title).slice(0, 90);
+    if (seen.has(u) || (h && seen.has(h))) return false;
+    seen.add(u); if (h) seen.add(h);
+    return true;
+  });
+}
 
 // Home feed / For You: latest headlines about the currently trending stars.
 app.get('/api/feed', wrap(async (req) => {

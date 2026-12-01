@@ -10,7 +10,6 @@ import { t, useT } from '../i18n.js';
 import SearchBox from '../components/SearchBox.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 import BattleCard from '../components/BattleCard.jsx';
-import PredictionCard from '../components/PredictionCard.jsx';
 import TrendTiles from '../components/TrendTiles.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import { fanGet, useFan } from '../fan.js';
@@ -116,7 +115,6 @@ export default function Home() {
       </section>
 
       <BattleCard industry={industry} fan={fan} requireFan={requireFan} />
-      <PredictionCard industry={industry} fan={fan} requireFan={requireFan} />
 
       <h2 className="feed-title">{feed.data?.personal ? t('For you') : t('Latest from the stars')}</h2>
       {!fan.registered && <p className="feed-sub">{t('Sign in and follow stars to get a feed made for you.')}</p>}

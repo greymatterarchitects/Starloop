@@ -60,7 +60,10 @@ export default function StarClub() {
   const handle = s ? `@${s.name.replace(/[^A-Za-z0-9]/g, '')}` : '';
   const fanPosts = club?.posts || [];
   const starCard = s ? { id: s.id, name: s.name, fullName: s.fullName, image: s.image, industry: s.industry, role: s.role } : null;
-  const newsPosts = (news.data || []).map((n) => ({ type: 'news', key: n.url, ...n, star: starCard, following: !!club?.following, at: n.publishedAt }));
+  // Backup to the server's de-duplication: one card per link and per headline.
+  const seenNews = new Set();
+  const newsPosts = (news.data || []).filter((n) => { const h = String(n.title || '').toLowerCase().replace(/W+/g, ' ').trim(); if (seenNews.has(n.url) || seenNews.has(h)) return false; seenNews.add(n.url); seenNews.add(h); return true; })
+    .map((n) => ({ type: 'news', key: n.url, ...n, star: starCard, following: !!club?.following, at: n.publishedAt }));
   const fanItems = fanPosts.map((p) => ({ type: 'fan', key: p.id, post: p, at: p.at }));
   const allItems = [...fanItems, ...newsPosts].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   const photos = [...fanPosts.filter((p) => p.image).map((p) => ({ key: p.id, src: p.image, href: null, by: p.user?.name })), ...newsPosts.filter((n) => n.image).map((n) => ({ key: n.url, src: n.image, href: n.url, by: n.source }))];

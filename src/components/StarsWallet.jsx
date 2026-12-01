@@ -6,7 +6,7 @@ import { useT } from '../i18n.js';
 const EARN_ROWS = [
   ['checkin', 'Daily check-in'], ['vote', 'Vote in Star vs Star'], ['comment', 'First comment on a post'],
   ['post', 'Post in a fan club'], ['share', 'Share a card'], ['quiz', 'Perfect daily quiz'],
-  ['prediction', 'Correct prediction'], ['streak', '7-day check-in streak'],
+  ['streak', '7-day check-in streak'],
   ['referFirst', 'First friend you invite'], ['referNext', 'Every friend after that'],
 ];
 const daysLeft = (until) => Math.max(0, Math.ceil((new Date(`${until}T23:59:59+05:30`) - Date.now()) / 864e5));
