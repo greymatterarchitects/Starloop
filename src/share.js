@@ -84,7 +84,32 @@ export async function drawCard(spec) {
   if (spec.eyebrow) ctx.fillText(spec.eyebrow.toUpperCase(), W / 2, 330);
 
   let y = 1140;
-  if (spec.photo) {
+  if (spec.list?.length) {
+    // Ranked list (daily scorecard): rank, photo, name and a figure per row
+    const rows = spec.list.slice(0, 5);
+    const pics = await Promise.all(rows.map((r) => loadImg(r.image)));
+    ctx.fillStyle = '#111'; ctx.font = '700 72px Fredoka, sans-serif';
+    ctx.fillText(wrapText(ctx, spec.title, 940, 1)[0] || '', W / 2, 470);
+    let ry = 560;
+    rows.forEach((r, i) => {
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.roundRect(80, ry, W - 160, 200, 44); ctx.fill();
+      const g = ctx.createLinearGradient(110, 0, 230, 0); GRAD.forEach((col, k) => g.addColorStop(k / 3, col));
+      ctx.fillStyle = g; ctx.font = '700 84px Fredoka, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(String(i + 1), 120, ry + 130);
+      if (pics[i]) circleImage(ctx, pics[i], 310, ry + 100, 72);
+      ctx.fillStyle = '#111'; ctx.font = '700 54px Fredoka, sans-serif';
+      ctx.fillText(wrapText(ctx, r.name, 440, 1)[0] || '', 410, ry + 92);
+      ctx.fillStyle = '#6a5b7a'; ctx.font = '500 36px Fredoka, sans-serif';
+      ctx.fillText(r.sub || '', 410, ry + 145);
+      if (r.value) { ctx.textAlign = 'right'; ctx.fillStyle = '#7b4fd0'; ctx.font = '700 60px Fredoka, sans-serif'; ctx.fillText(r.value, W - 120, ry + 120); }
+      ctx.textAlign = 'center';
+      ry += 222;
+    });
+    ctx.fillStyle = '#5b4d6b'; ctx.font = '500 40px Fredoka, sans-serif';
+    for (const l of wrapText(ctx, spec.sub, 880, 2)) { ctx.fillText(l, W / 2, ry + 70); ry += 54; }
+    y = -1;
+  } else if (spec.photo) {
     // FDFS selfie frame: the fan's own photo, large, inside a gradient frame
     const photo = await loadImg(spec.photo);
     const fx = 90, fy = 380, fw = W - 180, fh = 1060;
@@ -110,16 +135,18 @@ export async function drawCard(spec) {
     circleImage(ctx, img, W / 2, 700, 280);
   }
 
-  if (spec.big) {
+  if (y !== -1 && spec.big) {
     const g = ctx.createLinearGradient(200, 0, 880, 0);
     GRAD.forEach((col, i) => g.addColorStop(i / 3, col));
     ctx.fillStyle = g; ctx.font = '700 190px Fredoka, sans-serif';
     ctx.fillText(spec.big, W / 2, y + 60); y += 160;
   }
+  if (y !== -1) {
   ctx.fillStyle = '#111'; ctx.font = '700 76px Fredoka, sans-serif';
   for (const l of wrapText(ctx, spec.title, 900, 3)) { ctx.fillText(l, W / 2, y + 60); y += 92; }
   ctx.fillStyle = '#5b4d6b'; ctx.font = '500 42px Fredoka, sans-serif';
   for (const l of wrapText(ctx, spec.sub, 880, 3)) { ctx.fillText(l, W / 2, y + 60); y += 58; }
+  }
 
   // footer pill
   ctx.font = '600 40px Fredoka, sans-serif';

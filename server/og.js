@@ -27,6 +27,8 @@ async function describe(kind, id, q) {
     case 'birthday': return { ...base, title: `Wish ${name} a happy birthday`, desc: `Join the fan wish wall for ${name} on StarLoop.` };
     case 'fdfs': return { ...base, title: `Going FDFS for ${clean(q.film) || name}`, desc: `Count down to release day with ${name}'s fans on StarLoop.` };
     case 'invite': return { title: `${clean(q.by) || 'A friend'} invited you to StarLoop`, desc: 'Live star rankings, fan clubs and Star vs Star battles.', image: null, path: `/?ref=${encodeURIComponent(clean(id, 20))}` };
+    case 'trending': { const ind = /^[a-z]{3,12}$/.test(id) ? id : 'all'; const label = ind === 'all' ? 'film' : ind[0].toUpperCase() + ind.slice(1);
+      return { image: null, path: `/trending?industry=${ind}`, title: `Top trending ${label} stars today`, desc: 'Live star rankings from real readership, updated every day on StarLoop.' }; }
     case 'star': return { ...base, title: `${name} fan club on StarLoop`, desc: star?.description || 'Live news, fan posts and Top Fans.' };
     default: return { title: 'StarLoop', desc: 'Live star rankings, fan clubs and Star vs Star battles.', image: null, path: '/' };
   }

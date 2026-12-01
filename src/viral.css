@@ -109,3 +109,4 @@ html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body {
 .fdfs__cities { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
 .fdfs__cities span { display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 99px; background: rgba(255,255,255,.18); font: 500 11px var(--sans); color: inherit; }
 .fdfs__cities b { font-weight: 800; }
+.trending__share { margin: 4px 0 8px; }
