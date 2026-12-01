@@ -58,6 +58,18 @@ app.get('/api/health', async (req, res) => {
     try { await redis.get('starloop:ver'); out.redis = { reachable: true, ms: Date.now() - t }; }
     catch (e) { out.ok = false; out.redis = { reachable: false, error: e.message }; }
   }
+  if (req.query.sources === '1') {
+    // Can this server reach the Wikipedia view-count service right now? (status + time for 10 parallel requests)
+    const t = Date.now(); const codes = {};
+    const titles = ['Zendaya', 'Tom_Cruise', 'Shah_Rukh_Khan', 'Mohanlal', 'Margot_Robbie', 'Aamir_Khan', 'Ryan_Gosling', 'Mammootty', 'Alia_Bhatt', 'Pedro_Pascal'];
+    await Promise.all(titles.map(async (a) => {
+      try {
+        const r = await fetch(`https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${a}/daily/2026111700/2026113000`, { headers: { 'User-Agent': 'StarLoop/1.0 (local development app)' }, signal: AbortSignal.timeout(10000) });
+        codes[r.status] = (codes[r.status] || 0) + 1;
+      } catch (e) { codes[e.name] = (codes[e.name] || 0) + 1; }
+    }));
+    out.pageviews = { codes, ms: Date.now() - t };
+  }
   res.json(out);
 });
 
