@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 // The star roster per film industry. Each entry is [display name, English Wikipedia title, optional news query].
 // Everything shown about these people (photos, bios, roles, trend scores, news, rankings) is fetched live.
 // wdLang = Wikidata item for the film language (used to pull current & upcoming movies).
@@ -162,6 +163,15 @@ export const INDUSTRIES = {
 };
 
 export const INDUSTRY_IDS = Object.keys(INDUSTRIES);
+
+// Full roster per industry: the curated headliners above first, then up to 500 in total from
+// server/rosters.json (built from Wikidata by scripts/build-rosters.mjs + scripts/clean-rosters.mjs).
+export const ROSTER_MAX = 500;
+const ROSTERS = (() => { try { return JSON.parse(fs.readFileSync(new URL('./rosters.json', import.meta.url), 'utf8')); } catch { return {}; } })();
+for (const [id, ind] of Object.entries(INDUSTRIES)) {
+  const have = new Set(ind.stars.map((s) => s[1].toLowerCase()));
+  ind.roster = [...ind.stars, ...(ROSTERS[id] || []).filter(([, t]) => !have.has(t.toLowerCase()))].slice(0, ROSTER_MAX);
+}
 
 // "Hot Now" clubs – each one is a live news channel per industry.
 export const CLUBS = [

@@ -83,7 +83,7 @@ app.get('/api/industries', (req, res) =>
 // Ranked stars – scores computed from live Wikimedia pageview data.
 app.get('/api/stars', wrap(async (req) => {
   const list = await starsFor(req.query.industry, scopeOf(req.query.scope));
-  return { updatedAt: new Date().toISOString(), stars: list.slice(0, Math.min(Number(req.query.limit) || 200, 200)) };
+  return { updatedAt: new Date().toISOString(), stars: list.slice(0, Math.min(Number(req.query.limit) || 500, 500)).map(({ bio, ...s }) => s) };
 }));
 
 app.get('/api/stars/:id', wrap(async (req) => {

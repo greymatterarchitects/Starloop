@@ -18,7 +18,7 @@ export default function Home() {
   const [scope, setScope] = useState('india');
   const nav = useNavigate();
   const openClub = (s) => nav(`/star/${encodeURIComponent(s.id)}`);
-  const stars = useApi(`/api/stars?industry=${industry}&scope=global`);
+  const stars = useApi(`/api/stars?industry=${industry}&scope=global&limit=40`);
   // Circle row: biggest fan bases (StarLoop followers, club members, then 12-month readership)
   const fanbase = useApi(`/api/fanbase?industry=${industry}&limit=16`);
   const fanList = fanbase.data?.stars || [];

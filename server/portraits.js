@@ -31,5 +31,5 @@ export async function tmdbPortrait(name) {
     } catch {
       return null;
     }
-  });
+  }, { local: true });
 }

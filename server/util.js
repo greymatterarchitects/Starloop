@@ -2,12 +2,20 @@ import { redis } from './storage.js';
 const UA = 'StarLoop/1.0 (local development app)';
 
 export async function getText(url, headers = {}) {
-  const r = await fetch(url, {
-    headers: { 'User-Agent': UA, 'Api-User-Agent': UA, ...headers },
-    signal: AbortSignal.timeout(25000),
-  });
-  if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
-  return r.text();
+  // Retries politely when a source says it's busy (429/503), honouring Retry-After.
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(url, {
+      headers: { 'User-Agent': UA, 'Api-User-Agent': UA, ...headers },
+      signal: AbortSignal.timeout(25000),
+    });
+    if ((r.status === 429 || r.status === 503) && attempt < 3) {
+      const wait = Math.min(8000, (Number(r.headers.get('retry-after')) || 0) * 1000 || 700 * 2 ** attempt);
+      await new Promise((res) => setTimeout(res, wait));
+      continue;
+    }
+    if (!r.ok) throw new Error(`HTTP ${r.status} for ${url}`);
+    return r.text();
+  }
 }
 
 export async function getJson(url, headers = {}) {
@@ -22,14 +30,15 @@ const inflight = new Map();
 const STALE = 7;
 const rkey = (k) => `starloop:c:${k}`;
 
-function refresh(key, ttlMs, fn, fallback) {
+function refresh(key, ttlMs, fn, fallback, opts = {}) {
   if (inflight.has(key)) return inflight.get(key);
   const p = (async () => {
     try {
-      const v = await fn();
-      const hit = { t: Date.now(), v };
+      const v = await fn(fallback?.v);
+      // opts.partial(): result is unfinished; mark it as expiring in a minute so it gets completed soon.
+      const hit = { t: opts.partial?.(v) ? Date.now() - ttlMs + 60_000 : Date.now(), v };
       store.set(key, hit);
-      if (redis) redis.set(rkey(key), hit, { px: ttlMs * STALE }).catch(() => {});
+      if (redis && !opts.local) redis.set(rkey(key), hit, { px: ttlMs * STALE }).catch(() => {});
       return v;
     } catch (e) {
       if (fallback) return fallback.v;
@@ -42,20 +51,22 @@ function refresh(key, ttlMs, fn, fallback) {
   return p;
 }
 
-export async function cached(key, ttlMs, fn) {
+/** opts.local: keep in this server's memory only (for many small items, to save Redis commands).
+ *  fn receives the previous value (if any), so a rebuild can reuse parts of it. */
+export async function cached(key, ttlMs, fn, opts = {}) {
   let hit = store.get(key);
   if (hit && Date.now() - hit.t < ttlMs) return hit.v;
-  if (!hit && redis) {
+  if (!hit && redis && !opts.local) {
     try {
       const r = await redis.get(rkey(key));
       if (r && typeof r === 'object' && 't' in r) { hit = r; store.set(key, hit); }
     } catch { /* Redis down: fall through to a live fetch */ }
   }
   if (hit) {
-    if (Date.now() - hit.t >= ttlMs) refresh(key, ttlMs, fn, hit).catch(() => {});
+    if (Date.now() - hit.t >= ttlMs) refresh(key, ttlMs, fn, hit, opts).catch(() => {});
     return hit.v;
   }
-  return refresh(key, ttlMs, fn, null);
+  return refresh(key, ttlMs, fn, null, opts);
 }
 
 export function limiter(n) {

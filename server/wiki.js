@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { INDUSTRIES, INDUSTRY_IDS } from './industries.js';
 import { cached, chunk, clamp, getJson, limiter } from './util.js';
 import { discoveredStars } from './discover.js';
@@ -36,7 +37,9 @@ export async function wikiProfiles(titles, regionalLang) {
       titles: group.join('|'),
     });
     if (regionalLang) params.set('lllang', regionalLang);
-    const j = await wikiLimit(() => getJson(`https://en.wikipedia.org/w/api.php?${params}`));
+    let j;
+    try { j = await wikiLimit(() => getJson(`https://en.wikipedia.org/w/api.php?${params}`)); }
+    catch (e) { console.warn('profiles batch skipped:', e.message.slice(0, 80)); continue; } // one bad batch must not sink the whole list
     const q = j.query || {};
     const norm = Object.fromEntries((q.normalized || []).map((n) => [n.from, n.to]));
     const redir = Object.fromEntries((q.redirects || []).map((n) => [n.from, n.to]));
@@ -72,7 +75,7 @@ export async function yearlyViews(title) {
     const f = (d) => d.toISOString().slice(0, 7).replace('-', '') + '0100';
     const url = `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${encodeURIComponent(title.replace(/ /g, '_'))}/monthly/${f(start)}/${f(end)}`;
     try { return ((await wikiLimit(() => getJson(url))).items || []).reduce((a, i) => a + i.views, 0); } catch { return 0; }
-  });
+  }, { local: true });
 }
 
 export async function pageviews(project, title) {
@@ -87,7 +90,7 @@ export async function pageviews(project, title) {
     } catch {
       return [];
     }
-  });
+  }, { local: true });
 }
 
 function scoreFrom(series, ceiling) {
@@ -117,7 +120,7 @@ async function curatedHome() {
 /** Curated headliners + everyone Wikipedia readers are trending on right now for this industry. */
 export async function roster(id) {
   const ind = INDUSTRIES[id];
-  const list = ind.stars.map(([name, title, newsQuery]) => ({ name, title, newsQuery, discovered: false }));
+  const list = ind.roster.map(([name, title, newsQuery]) => ({ name, title, newsQuery, discovered: false }));
   let found = [];
   try {
     const timeout = new Promise((r) => setTimeout(() => r(null), 6000));
@@ -135,12 +138,22 @@ export async function roster(id) {
 
 export async function industryProfiles(id, titles) {
   const ind = INDUSTRIES[id];
-  return cached(`profiles:${id}:${titles.join('|')}`, 12 * H, () => wikiProfiles(titles, ind.lang));
+  const sig = crypto.createHash('sha1').update(titles.join('|')).digest('hex').slice(0, 16);
+  return cached(`profiles:${id}:${sig}`, 12 * H, () => wikiProfiles(titles, ind.lang));
 }
 
 /** Ranked stars for an industry. scope: 'india' (regional-language Wikipedia readers) | 'global' (English Wikipedia). */
+// A full roster (up to 500 stars) needs one pageviews call per star. Builds get a time budget so a
+// request never runs into the 60s serverless limit: stars not reached yet keep their previous score,
+// and the list is marked unfinished so it is completed in the background a minute later.
+const BUILD_BUDGET_MS = 22_000;
+const byDeadline = (p, until) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), Math.max(0, until - Date.now())))]);
+
 export async function industryStars(id, scope = 'global') {
-  return cached(`stars:${id}:${scope}:${INDUSTRIES[id].stars.length}`, 2 * H, async () => {
+  let partial = false;
+  return cached(`stars:${id}:${scope}:${INDUSTRIES[id].roster.length}`, 2 * H, async (previous) => {
+    const until = Date.now() + BUILD_BUDGET_MS;
+    const before = new Map((Array.isArray(previous) ? previous : []).map((r) => [r.id, r]));
     const ind = INDUSTRIES[id];
     const list = await roster(id);
     const profiles = await industryProfiles(id, list.map((x) => x.title));
@@ -157,19 +170,25 @@ export async function industryStars(id, scope = 'global') {
         }
         const useRegional = scope === 'india' && p.regionalTitle;
         const project = useRegional ? `${ind.lang}.wikipedia` : 'en.wikipedia';
-        const series = await pageviews(project, useRegional ? p.regionalTitle : p.title);
-        const s = scoreFrom(series, useRegional ? 10_000 : 1_000_000);
+        const series = await byDeadline(pageviews(project, useRegional ? p.regionalTitle : p.title), until);
+        let s;
+        if (series) s = scoreFrom(series, useRegional ? 10_000 : 1_000_000);
+        else {
+          partial = true;
+          const old = before.get(title);
+          s = old ? { trend: old.trend, engagement: old.engagement, score: old.score, weeklyViews: old.weeklyViews, growthPct: old.growthPct } : scoreFrom([], 1);
+        }
         return {
           id: title, name, fullName: p.title.replace(/ \(.*\)$/, ''), industry: id, industryLabel: ind.label,
           role: rolesFrom(`${p.description}. ${p.extract}`), description: p.description, bio: p.extract,
           image: p.image, imageOriginal: p.imageOriginal, wikiUrl: p.wikiUrl, qid: p.qid,
           portrait: (await tmdbPortrait(p.title.replace(/ (.*)$/, ''))) || null,
-          newsQuery: newsQuery || name, discovered, source: project, series, ...s,
+          newsQuery: newsQuery || name, discovered, source: project, ...s,
         };
       }),
     );
     return rows.filter(Boolean).sort((a, b) => b.score - a.score || b.weeklyViews - a.weeklyViews).map((r, i) => ({ ...r, rank: i + 1 }));
-  });
+  }, { partial: () => partial });
 }
 
 export async function allStars(scope = 'global') {
@@ -178,7 +197,9 @@ export async function allStars(scope = 'global') {
 }
 
 export async function findStar(id) {
-  for (const ind of INDUSTRY_IDS) {
+  // Look in the star's own industry first, so opening one star page never builds all six lists.
+  const home = INDUSTRY_IDS.filter((ind) => INDUSTRIES[ind].roster.some((s) => s[1] === id));
+  for (const ind of [...home, ...INDUSTRY_IDS.filter((x) => !home.includes(x))]) {
     const s = (await industryStars(ind, 'global')).find((x) => x.id === id);
     if (s) return s;
   }
