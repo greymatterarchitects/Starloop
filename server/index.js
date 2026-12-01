@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { CLUBS, INDUSTRIES, INDUSTRY_IDS, industryTag } from './industries.js';
 import { allStars, findStar, industryStars, movies, searchWiki, yearlyViews } from './wiki.js';
 import { news } from './news.js';
+import { cached } from './util.js';
 import { ensureFresh, fanBase, fanRouter, readImage, UPLOADS } from './fans.js';
 import { redis, storageEnvNames, storageKind } from './storage.js';
 import { tmdbEnabled } from './portraits.js';
@@ -71,8 +72,20 @@ app.get('/api/portraits', wrap(async (req) => {
 app.get('/api/fanbase', wrap(async (req) => {
   await ensureFresh();
   // Only the top 80 by current popularity: a yearly-views lookup for every one of 500 stars would be slow.
-  const list = (validIndustry(req.query.industry) ? await industryStars(req.query.industry, 'global') : await allStars('global')).slice(0, 80);
-  const rows = await Promise.all(list.map(async (s) => ({ ...s, ...fanBase(s.id), yearlyViews: await yearlyViews(s.id) })));
+  const ind = validIndustry(req.query.industry) ? req.query.industry : 'all';
+  const list = (ind !== 'all' ? await industryStars(ind, 'global') : await allStars('global')).slice(0, 80);
+  // 12-month views for those 80, saved as one item (Redis) and built within a time budget.
+  let partial = false;
+  const yearly = await cached(`yearly:${ind}`, 24 * 3600_000, async (prev) => {
+    const until = Date.now() + 20_000;
+    const out = { ...(prev || {}) };
+    await Promise.all(list.map(async (s) => {
+      const v = await Promise.race([yearlyViews(s.id), new Promise((r) => setTimeout(() => r(null), Math.max(0, until - Date.now())))]);
+      if (v == null) partial = true; else out[s.id] = v;
+    }));
+    return out;
+  }, { partial: () => partial });
+  const rows = list.map((s) => ({ ...s, ...fanBase(s.id), yearlyViews: yearly[s.id] || 0 }));
   rows.sort((a, b) => b.followers - a.followers || b.members - a.members || b.yearlyViews - a.yearlyViews);
   return { stars: rows.slice(0, Number(req.query.limit) || 20) };
 }));
@@ -84,7 +97,9 @@ app.get('/api/industries', (req, res) =>
 // Ranked stars – scores computed from live Wikimedia pageview data.
 app.get('/api/stars', wrap(async (req) => {
   const list = await starsFor(req.query.industry, scopeOf(req.query.scope));
-  return { updatedAt: new Date().toISOString(), stars: list.slice(0, Math.min(Number(req.query.limit) || 500, 500)).map(({ bio, ...s }) => s) };
+  // All industries together: the top 100 (one industry: up to its full 500).
+  const max = validIndustry(req.query.industry) ? 500 : 100;
+  return { updatedAt: new Date().toISOString(), stars: list.slice(0, Math.min(Number(req.query.limit) || max, max)).map(({ bio, ...s }) => s) };
 }));
 
 app.get('/api/stars/:id', wrap(async (req) => {

@@ -1,5 +1,6 @@
 // Fan accounts (email + password), celebrity clubs, posts & goal campaigns, comments, shares,
 // release check-ins, daily quizzes, badges and notifications. Persisted to server/.data/db.json.
+import { within } from './util.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -400,7 +401,7 @@ fanRouter.post('/posts/:id/back', route((req) => {
 fanRouter.get('/club/:starId/release', route(async (req) => {
   const star = await findStar(starKey(req.params.starId));
   need(star, 'Unknown star', 404);
-  const film = await nextRelease(star);
+  const film = await within(nextRelease(star), 6000, null); // first lookup of a star with many films can be slow; it finishes in the background
   if (!film) return { film: null };
   const c = db.checkins[film.qid] || { fans: {} };
   const fans = Object.values(c.fans);
