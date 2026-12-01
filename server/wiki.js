@@ -140,7 +140,7 @@ export async function industryProfiles(id, titles) {
 
 /** Ranked stars for an industry. scope: 'india' (regional-language Wikipedia readers) | 'global' (English Wikipedia). */
 export async function industryStars(id, scope = 'global') {
-  return cached(`stars:${id}:${scope}`, 2 * H, async () => {
+  return cached(`stars:${id}:${scope}:${INDUSTRIES[id].stars.length}`, 2 * H, async () => {
     const ind = INDUSTRIES[id];
     const list = await roster(id);
     const profiles = await industryProfiles(id, list.map((x) => x.title));
