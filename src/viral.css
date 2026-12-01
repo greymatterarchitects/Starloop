@@ -69,3 +69,35 @@ html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body {
 .bday--pop header small { margin-left: auto; }
 .bday__close { border: 0; background: none; padding: 2px; color: #6a5b7a; cursor: pointer; display: inline-flex; }
 @keyframes bdayPop { from { opacity: 0; transform: translateY(12px) scale(.95); } to { opacity: 1; transform: none; } }
+
+/* ---------- Stars wallet ---------- */
+.wallet { margin: 16px 0 4px; padding: 14px; border-radius: 22px; border: 1px solid var(--glass-line); background: linear-gradient(140deg, rgba(255,232,163,.55), rgba(255,255,255,.75) 45%, rgba(214,190,255,.5)); display: flex; flex-direction: column; gap: 10px; }
+.wallet header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wallet header b { display: inline-flex; align-items: center; gap: 6px; font: 700 14.5px var(--round); color: var(--ink); }
+.wallet header b svg { color: #f5a623; }
+.wallet__offer { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 99px; font: 700 10.5px var(--sans); color: #fff; background: linear-gradient(90deg, #ff7a59, #d65db1); }
+.wallet__balance { display: flex; align-items: baseline; gap: 6px; }
+.wallet__balance strong { font: 800 34px/1 var(--round); color: var(--ink); }
+.wallet__balance span { font: 600 13px var(--sans); color: #6a5b7a; }
+.wallet__balance em { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; font: 700 12px var(--sans); font-style: normal; color: #e8590c; }
+.wallet__goal small, .wallet__hint { font: 500 12px var(--sans); color: #6a5b7a; }
+.wallet__actions, .wallet__redeem { display: flex; gap: 8px; flex-wrap: wrap; }
+.wallet__actions .club-btn, .wallet__redeem .club-btn { display: inline-flex; align-items: center; gap: 5px; }
+.wallet__redeem .sheet__input { flex: 1; min-width: 160px; margin: 0; }
+.wallet__earn, .wallet__redeems, .wallet__ledger ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.wallet__earn li, .wallet__redeems li, .wallet__ledger li { display: flex; justify-content: space-between; gap: 8px; font: 500 12.5px var(--sans); color: var(--ink); }
+.wallet__earn b { color: #b36b00; }
+.wallet__earn .wallet__note { display: block; color: #6a5b7a; font-size: 11.5px; }
+.wallet__redeems em { font-style: normal; font-weight: 700; }
+.wallet__redeems .is-pending { color: #b36b00; } .wallet__redeems .is-paid { color: #2f9e44; } .wallet__redeems .is-rejected { color: #c92a2a; }
+.wallet__ledger summary { cursor: pointer; font: 600 12.5px var(--sans); color: #6a5b7a; }
+.wallet__ledger ul { margin-top: 6px; }
+.wallet__ledger b.neg { color: #c92a2a; }
+.invite__stars { margin: 0; font: 600 12.5px var(--sans); color: #b36b00; }
+.share-sheet__stars { margin: 10px 0 0; text-align: center; font: 700 13px var(--sans); color: #b36b00; }
+
+/* ---------- admin ---------- */
+.admin { padding: 20px; max-width: 900px; }
+.admin__table { width: 100%; border-collapse: collapse; font: 13px var(--sans); }
+.admin__table th, .admin__table td { padding: 8px; border-bottom: 1px solid rgba(0,0,0,.08); text-align: left; vertical-align: top; }
+.admin__table tr.is-paid { opacity: .6; }

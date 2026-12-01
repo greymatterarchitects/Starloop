@@ -7,6 +7,7 @@ import { Avatar, BellButton, BottomNavHome, Logo } from '../components/ui.jsx';
 import SearchBox from '../components/SearchBox.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import InviteCard from '../components/InviteCard.jsx';
+import StarsWallet from '../components/StarsWallet.jsx';
 import { LANGS, setLang, useT } from '../i18n.js';
 
 export default function Profile() {
@@ -52,6 +53,7 @@ export default function Profile() {
           ))}
         </div>
       </section>
+      <StarsWallet fan={fan} />
       <InviteCard fan={fan} />
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
 

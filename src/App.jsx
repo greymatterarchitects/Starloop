@@ -11,6 +11,7 @@ import TrendingAll from './pages/TrendingAll.jsx';
 import StarClub from './pages/StarClub.jsx';
 import FanProfile from './pages/FanProfile.jsx';
 import Party from './pages/Party.jsx';
+import Admin from './pages/Admin.jsx';
 import { StoryProvider } from './components/StoryViewer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
@@ -39,6 +40,7 @@ export default function App() {
             <Route path="/star/:id" element={<StarClub />} />
             <Route path="/fan/:id" element={<FanProfile />} />
             <Route path="/party/:id" element={<Party />} />
+            <Route path="/admin" element={<Admin />} />
             <Route path="*" element={<Home />} />
           </Routes>
           </ErrorBoundary>

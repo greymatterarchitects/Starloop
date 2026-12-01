@@ -1,3 +1,4 @@
+import { authHeaders, fanPost } from '../fan.js';
 import { useEffect, useState } from 'react';
 import { Download, Link2, Share2, X } from 'lucide-react';
 import { downloadBlob, drawCard, shareOut, whatsappUrl } from '../share.js';
@@ -14,7 +15,11 @@ export default function ShareSheet({ card, text, url, filename = 'starloop.png',
     drawCard(card).then((b) => { if (!alive || !b) return; href = URL.createObjectURL(b); setBlob(b); setPreview(href); });
     return () => { alive = false; if (href) URL.revokeObjectURL(href); };
   }, [JSON.stringify(card)]);
-  const done = (how) => onShared?.(how);
+  const [starsMsg, setStarsMsg] = useState('');
+  const done = (how) => {
+    onShared?.(how);
+    if (how && authHeaders().Authorization) fanPost('/api/fans/stars/shared', { what: filename.replace(/.png$/, '') }).then((r) => r.got && setStarsMsg(`+${r.got} Stars`)).catch(() => {});
+  };
   const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); done('link'); } catch {} };
 
   return (
@@ -31,6 +36,7 @@ export default function ShareSheet({ card, text, url, filename = 'starloop.png',
           <button type="button" className="share-btn" disabled={!blob} onClick={() => { downloadBlob(blob, filename); done('download'); }}><Download size={18} /> {t('Save')}</button>
           <button type="button" className="share-btn" onClick={copy}><Link2 size={18} /> {copied ? t('Copied!') : t('Copy link')}</button>
         </div>
+        {starsMsg && <p className="share-sheet__stars">⭐ {starsMsg}</p>}
       </div>
     </div>
   );

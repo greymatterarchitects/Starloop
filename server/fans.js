@@ -17,7 +17,7 @@ const FILE = path.join(DIR, 'db.json');
 export const UPLOADS = path.join(DIR, 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
 
-const empty = () => ({ users: {}, sessions: {}, clubs: {}, starFollows: {}, fanFollows: {}, posts: [], checkins: {}, quiz: {}, notifications: [], bestRank: {}, battles: {}, dms: {}, dmRead: {}, campaigns: {}, cityVotes: {} });
+const empty = () => ({ wallets: {}, starOnce: {}, redeems: [], predictions: {}, users: {}, sessions: {}, clubs: {}, starFollows: {}, fanFollows: {}, posts: [], checkins: {}, quiz: {}, notifications: [], bestRank: {}, battles: {}, dms: {}, dmRead: {}, campaigns: {}, cityVotes: {} });
 let db = empty();
 if (!redis) { try { db = { ...empty(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { db = empty(); } }
 console.log(`Fan data storage: ${storageKind}`);
@@ -207,6 +207,7 @@ fanRouter.use(async (req, res, next) => {
 const route = (fn) => async (req, res) => {
   try {
     const out = await fn(req, res);
+    if (req.uid && db.users[req.uid]?.invitedBy && !db.users[req.uid].referralPaid) settleReferral(req.uid);
     if (redis) { await flushImages(); await flush(); }
     if (out !== undefined) res.json(out);
   } catch (e) {
@@ -343,6 +344,7 @@ fanRouter.post('/club/:starId/posts', route((req) => {
     ...(isCampaign ? { goal: g, endsAt: end ? end.toISOString() : null, backers: [userId] } : {}),
   };
   db.posts.push(p);
+  award(userId, 'post', p.id);
   rankAlerts(star, p.starName);
   save();
   return postView(p, userId);
@@ -355,6 +357,7 @@ fanRouter.post('/posts/:id/comments', route((req) => {
   const userId = authed(req), p = findPost(req.params.id), t = clean(req.body?.text, 500);
   need(t, 'Comment is empty');
   p.comments.push({ id: newId(), userId, text: t, at: now() });
+  if (p.userId !== userId) award(userId, 'comment', p.id); // first comment on each post only
   notify(p.userId, 'comment', `${db.users[userId].name} commented: “${t.slice(0, 60)}”`, postLink(p), userId);
   rankAlerts(p.starId, p.starName);
   save();
@@ -374,6 +377,7 @@ fanRouter.post('/posts/:id/like', route((req) => {
 fanRouter.post('/posts/:id/share', route((req) => {
   const by = authed(req), p = findPost(req.params.id);
   p.shares[by] = (p.shares[by] || 0) + 1;
+  award(by, 'share', `post:${p.id}`);
   if (p.shares[by] === 1) notify(p.userId, 'share', `${db.users[by].name} shared your post`, postLink(p), by);
   rankAlerts(p.starId, p.starName);
   save();
@@ -462,6 +466,7 @@ fanRouter.post('/club/:starId/quiz', route(async (req) => {
   const results = quiz.questions.map((q, i) => ({ correct: q.answer, chosen: Number.isInteger(answers[i]) ? answers[i] : null }));
   const correct = results.filter((r) => r.correct === r.chosen).length;
   byUser[quiz.day] = { correct, total: quiz.questions.length, at: now() };
+  if (correct === quiz.questions.length) award(uid, 'quiz', `${star.id}:${quiz.day}`, star.name);
   rankAlerts(star.id, star.name);
   save();
   return { correct, total: quiz.questions.length, results, points: correct * POINTS.quiz };
@@ -596,6 +601,7 @@ fanRouter.post('/battle/vote', route(async (req) => {
   const starId = b[pick].id;
   const isTopFan = fanScores(starId).slice(0, 10).some((f) => f.user?.id === uid);
   b.votes[uid] = { pick, weight: isTopFan ? 2 : 1, at: now() };
+  award(uid, 'vote', `${ind}:${b.week}`);
   save();
   return battleView(b, uid);
 }));
@@ -963,6 +969,126 @@ fanRouter.get('/dm-contacts', route((req) => {
     ? Object.keys(db.users).filter((id) => id !== uid && `${db.users[id].name} ${db.users[id].handle}`.toLowerCase().includes(q)).slice(0, 20)
     : [...new Set([...following, ...followers])];
   return ids.map((id) => ({ ...publicUser(db.users[id]), youFollow: following.includes(id), followsYou: followers.includes(id) })).filter((u) => u.id);
+}));
+
+/* ---------- Stars: a reward wallet fans earn by taking part, redeemable for money via UPI ----------
+   db.wallets[uid] = { balance, ledger: [{ at, kind, amount, note }], streak, lastCheckin }
+   db.starOnce[key] = 1   makes each award happen once (per post, per day, per battle...)
+   db.redeems = [{ id, uid, upi, stars, rupees, status: 'pending'|'paid'|'rejected', at, doneAt }]
+   Redemptions are paid by hand by an admin (emails in STARLOOP_ADMINS) from their own UPI app. */
+const STARS = { checkin: 2, vote: 3, comment: 3, post: 5, share: 5, prediction: 10, quiz: 10, streak: 20, referFirst: 100, referNext: 50 };
+const STARS_DAILY_LIMIT = { post: 3, share: 5, comment: 10 }; // anti-farming: Stars count for this many per day
+const REDEEM = {
+  stars: Number(process.env.STARLOOP_REDEEM_STARS) || 1000,
+  rupees: Number(process.env.STARLOOP_REDEEM_RUPEES) || 100,
+  until: process.env.STARLOOP_REDEEM_UNTIL || '2027-01-31', // limited-time offer: last day redemptions are accepted (IST)
+};
+const STAR_LABEL = { checkin: 'Daily check-in', vote: 'Voted in Star vs Star', comment: 'First comment on a post', post: 'Posted', share: 'Shared', prediction: 'Correct prediction', quiz: 'Perfect quiz', streak: '7-day streak bonus', referFirst: 'First friend joined', referNext: 'Friend joined', redeem: 'Redeemed', refund: 'Redemption refunded' };
+const wallet = (uid) => ((db.wallets ||= {})[uid] ||= { balance: 0, ledger: [], streak: 0, lastCheckin: null });
+const redeemOpen = () => todayIST() <= REDEEM.until;
+
+function addStars(uid, kind, amount, note = '') {
+  const w = wallet(uid);
+  w.balance += amount;
+  w.ledger.unshift({ at: now(), kind, amount, note });
+  if (w.ledger.length > 200) w.ledger.length = 200;
+}
+/** Awards Stars once per `ref` (e.g. a post id), within the daily limit for that action. Returns Stars given. */
+function award(uid, kind, ref, note) {
+  if (!uid || !db.users[uid] || !STARS[kind]) return 0;
+  db.starOnce ||= {};
+  const key = `${kind}:${uid}:${ref}`;
+  if (db.starOnce[key]) return 0;
+  const lim = STARS_DAILY_LIMIT[kind];
+  if (lim) {
+    const dayKey = `day:${kind}:${uid}:${todayIST()}`;
+    if ((db.starOnce[dayKey] || 0) >= lim) return 0;
+    db.starOnce[dayKey] = (db.starOnce[dayKey] || 0) + 1;
+  }
+  db.starOnce[key] = 1;
+  addStars(uid, kind, STARS[kind], note);
+  return STARS[kind];
+}
+/** Pays the inviter once the invited friend becomes an active fan: 100 Stars for the first, 50 after. */
+function settleReferral(uid) {
+  const u = db.users[uid];
+  if (!u?.invitedBy || u.referralPaid || !db.users[u.invitedBy] || !isActiveFan(uid)) return;
+  u.referralPaid = now();
+  const inviter = u.invitedBy;
+  const paidBefore = Object.values(db.users).filter((x) => x.invitedBy === inviter && x.referralPaid && x.id !== uid).length;
+  const kind = paidBefore ? 'referNext' : 'referFirst';
+  addStars(inviter, kind, STARS[kind], u.name);
+  notify(inviter, 'stars', `+${STARS[kind]} Stars: ${u.name} joined with your invite`, '/profile');
+  save();
+}
+
+const walletView = (uid) => {
+  const w = wallet(uid);
+  return {
+    balance: w.balance, streak: w.streak, checkedInToday: w.lastCheckin === todayIST(),
+    ledger: w.ledger.slice(0, 30).map((e) => ({ ...e, label: STAR_LABEL[e.kind] || e.kind })),
+    earn: STARS, dailyLimit: STARS_DAILY_LIMIT,
+    offer: { ...REDEEM, open: redeemOpen() },
+    redeems: (db.redeems || []).filter((r) => r.uid === uid).slice(-10).reverse().map(({ id, upi, stars, rupees, status, at, doneAt }) => ({ id, upi, stars, rupees, status, at, doneAt })),
+  };
+};
+
+fanRouter.get('/stars', route((req) => walletView(authed(req))));
+
+// Daily check-in: 2 Stars, and 20 more on every 7th day in a row.
+fanRouter.post('/stars/checkin', route((req) => {
+  const uid = authed(req), w = wallet(uid), today = todayIST();
+  need(w.lastCheckin !== today, 'Already checked in today. Come back tomorrow!');
+  const yesterday = new Date(Date.now() + IST - 864e5).toISOString().slice(0, 10);
+  w.streak = w.lastCheckin === yesterday ? w.streak + 1 : 1;
+  w.lastCheckin = today;
+  award(uid, 'checkin', today);
+  if (w.streak % 7 === 0) award(uid, 'streak', today, `${w.streak} days`);
+  save();
+  return walletView(uid);
+}));
+
+// Shared a card outside the app (WhatsApp, Instagram...): 5 Stars, up to 5 a day.
+fanRouter.post('/stars/shared', route((req) => {
+  const uid = authed(req);
+  const what = clean(req.body?.what, 120) || 'card';
+  const got = award(uid, 'share', `${what}:${todayIST()}`, what.split(':')[0]);
+  save();
+  return { got, balance: wallet(uid).balance };
+}));
+
+fanRouter.post('/stars/redeem', route((req) => {
+  const uid = authed(req), w = wallet(uid);
+  need(redeemOpen(), 'This offer has ended');
+  const upi = clean(req.body?.upi, 60).toLowerCase();
+  need(/^[a-z0-9._-]{2,49}@[a-z][a-z0-9]{1,30}$/.test(upi), 'Enter a valid UPI ID, like name@okaxis');
+  need(w.balance >= REDEEM.stars, `You need ${REDEEM.stars} Stars to redeem`);
+  addStars(uid, 'redeem', -REDEEM.stars, `Rs ${REDEEM.rupees} to ${upi}`);
+  (db.redeems ||= []).push({ id: newId(), uid, upi, stars: REDEEM.stars, rupees: REDEEM.rupees, status: 'pending', at: now(), doneAt: null });
+  save();
+  return walletView(uid);
+}));
+
+/* ----- admin: pay redemption requests by hand ----- */
+const ADMINS = String(process.env.STARLOOP_ADMINS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
+const isAdmin = (uid) => !!uid && ADMINS.includes(String(db.users[uid]?.email || '').toLowerCase());
+fanRouter.get('/admin/me', route((req) => ({ admin: isAdmin(req.uid) })));
+fanRouter.get('/admin/redeems', route((req) => {
+  need(isAdmin(authed(req)), 'Admins only', 403);
+  return (db.redeems || []).slice().reverse().map((r) => ({ ...r, user: publicUser(db.users[r.uid]), email: db.users[r.uid]?.email || null, balance: wallet(r.uid).balance }));
+}));
+fanRouter.post('/admin/redeems/:id', route((req) => {
+  need(isAdmin(authed(req)), 'Admins only', 403);
+  const r = (db.redeems || []).find((x) => x.id === req.params.id);
+  need(r, 'Request not found', 404);
+  need(r.status === 'pending', 'Already handled');
+  const status = req.body?.status;
+  need(status === 'paid' || status === 'rejected', 'Status must be paid or rejected');
+  r.status = status; r.doneAt = now();
+  if (status === 'rejected') addStars(r.uid, 'refund', r.stars, clean(req.body?.reason, 120));
+  notify(r.uid, 'stars', status === 'paid' ? `Rs ${r.rupees} sent to ${r.upi}` : `Your Rs ${r.rupees} redemption was declined; ${r.stars} Stars are back in your wallet`, '/profile');
+  save();
+  return { ok: true };
 }));
 
 /** #1 fan for several stars at once (for the Home trending tiles). ?ids=Prabhas,Allu_Arjun */
