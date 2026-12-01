@@ -157,3 +157,4 @@ html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body {
 .tier--silver { background: linear-gradient(90deg, #8d8d99, #cfd0d8); color: #2b2b33; }
 .tier--gold { background: linear-gradient(90deg, #e8a317, #ffd56b); color: #4a3200; }
 .tier--platinum { background: linear-gradient(90deg, #7c9dff, #d08bff, #ff8ec7); }
+.pred__opt .avatar, .pred__opt img { flex: none; width: 28px !important; height: 28px !important; border-radius: 50%; object-fit: cover; }
