@@ -1,124 +1,366 @@
 {
  "_sources": {
-  "note": "Instagram follower counts only (X counts still come from Wikidata). Edit any number to correct it.",
-  "filmicelebs_2026_02": "https://filmicelebs.com/most-followed-indians-on-instagram/ (Feb 5, 2026): Bollywood stars, Rashmika Mandanna",
-  "cinehub_2026": "https://x.com/Its_CineHub/status/2043682507414269968 (2026, from search preview): Allu Arjun, Vijay, Yash",
-  "pinkvilla_2025": "https://www.pinkvilla.com/entertainment/south/top-10-tollywood-actors-with-most-number-of-instagram-followers-rashmika-mandanna-allu-arjun-to-samantha-ruth-prabhu-check-full-list-1336280 (about Oct 2025): other Telugu stars",
-  "filmibeat_ml_2026_03": "https://www.filmibeat.com/top-listing/top-most-followed-malayalam-celebrities-on-instagram-full-list-4-7370.html (Mar 9, 2026): Keerthy Suresh, Anupama Parameswaran, Dulquer Salmaan",
-  "filmibeat_ta_2025": "https://www.filmibeat.com/top-listing/leading-on-instagram-kollywood-actors-with-most-followers-5-3715.html (2025): Silambarasan, Suriya, Sivakarthikeyan, Dhanush"
+  "note": "Instagram follower counts only (X counts come from Wikidata). Edit any number to correct it; each entry names its source.",
+  "sacnilk": "https://www.sacnilk.com/news/Top_10_MostFollowed_Instagram_Handle_in_India (counts as of 25 Oct 2026)",
+  "hypeauditor": "https://hypeauditor.com/instagram/urstrulymahesh/ (Nov 2026)",
+  "andhravilas": "https://andhravilas.net/tollywood-instagram-kings-allu-arjun-leads/ (3 Oct 2026)",
+  "instagram_profile": "https://www.instagram.com/PawanKalyan/ (cached profile page, undated)",
+  "cinehub": "https://x.com/Its_CineHub/status/2043682507414269968 (2026, from search preview)",
+  "qoruz": "https://qoruz.com/Mohanlal/instagram (Aug 2026)",
+  "dataofstats": "https://www.threads.com/@dataofstats/post/DdrW8pgCRC- (24 Sep 2026)",
+  "filmibeat_ta_2025": "https://www.filmibeat.com/top-listing/leading-on-instagram-kollywood-actors-with-most-followers-5-3715.html (2025)",
+  "filmibeat_ml_2026_03": "https://www.filmibeat.com/top-listing/top-most-followed-malayalam-celebrities-on-instagram-full-list-4-7370.html (9 Mar 2026)"
  },
  "Shraddha_Kapoor": {
-  "instagram": 94900000
+  "instagram": 93320000,
+  "source": "sacnilk"
  },
  "Priyanka_Chopra": {
-  "instagram": 93700000
+  "instagram": 92980000,
+  "source": "sacnilk"
  },
  "Alia_Bhatt": {
-  "instagram": 86700000
- },
- "Deepika_Padukone": {
-  "instagram": 80500000
+  "instagram": 85710000,
+  "source": "sacnilk"
  },
  "Katrina_Kaif": {
-  "instagram": 80400000
+  "instagram": 78990000,
+  "source": "sacnilk"
+ },
+ "Deepika_Padukone": {
+  "instagram": 78380000,
+  "source": "sacnilk"
  },
  "Salman_Khan": {
-  "instagram": 72200000
- },
- "Jacqueline_Fernandez": {
-  "instagram": 70400000
+  "instagram": 72020000,
+  "source": "sacnilk"
  },
  "Urvashi_Rautela": {
-  "instagram": 69800000
+  "instagram": 68000000,
+  "source": "sacnilk"
  },
  "Anushka_Sharma": {
-  "instagram": 69000000
+  "instagram": 67820000,
+  "source": "sacnilk"
+ },
+ "Jacqueline_Fernandez": {
+  "instagram": 66900000,
+  "source": "sacnilk"
  },
  "Akshay_Kumar": {
-  "instagram": 66600000
+  "instagram": 65410000,
+  "source": "sacnilk"
  },
  "Disha_Patani": {
-  "instagram": 61500000
+  "instagram": 60530000,
+  "source": "sacnilk"
  },
  "Kriti_Sanon": {
-  "instagram": 58400000
+  "instagram": 58110000,
+  "source": "sacnilk"
  },
  "Sunny_Leone": {
-  "instagram": 56400000
- },
- "Shah_Rukh_Khan": {
-  "instagram": 49300000
- },
- "Hrithik_Roshan": {
-  "instagram": 48600000
- },
- "Shahid_Kapoor": {
-  "instagram": 47900000
- },
- "Ranveer_Singh": {
-  "instagram": 47100000
- },
- "Nora_Fatehi": {
-  "instagram": 46800000
- },
- "Kartik_Aaryan": {
-  "instagram": 46600000
- },
- "Varun_Dhawan": {
-  "instagram": 46200000
- },
- "Sara_Ali_Khan": {
-  "instagram": 45300000
+  "instagram": 55210000,
+  "source": "sacnilk"
  },
  "Rashmika_Mandanna": {
-  "instagram": 48300000
+  "instagram": 51640000,
+  "source": "sacnilk"
+ },
+ "Kartik_Aaryan": {
+  "instagram": 50480000,
+  "source": "sacnilk"
+ },
+ "Hrithik_Roshan": {
+  "instagram": 48970000,
+  "source": "sacnilk"
+ },
+ "Shah_Rukh_Khan": {
+  "instagram": 48760000,
+  "source": "sacnilk"
+ },
+ "Shahid_Kapoor": {
+  "instagram": 48570000,
+  "source": "sacnilk"
+ },
+ "Ranveer_Singh": {
+  "instagram": 48030000,
+  "source": "sacnilk"
+ },
+ "Nora_Fatehi": {
+  "instagram": 46590000,
+  "source": "sacnilk"
+ },
+ "Varun_Dhawan": {
+  "instagram": 45260000,
+  "source": "sacnilk"
+ },
+ "Sara_Ali_Khan": {
+  "instagram": 44990000,
+  "source": "sacnilk"
+ },
+ "Parineeti_Chopra": {
+  "instagram": 41920000,
+  "source": "sacnilk"
+ },
+ "Tiger_Shroff": {
+  "instagram": 39430000,
+  "source": "sacnilk"
+ },
+ "Madhuri_Dixit": {
+  "instagram": 38360000,
+  "source": "sacnilk"
  },
  "Samantha_Ruth_Prabhu": {
-  "instagram": 35300000
+  "instagram": 38050000,
+  "source": "sacnilk"
  },
- "Allu_Arjun": {
-  "instagram": 28000000
+ "Amitabh_Bachchan": {
+  "instagram": 36520000,
+  "source": "sacnilk"
  },
- "Pooja_Hegde": {
-  "instagram": 27200000
+ "Kiara_Advani": {
+  "instagram": 35920000,
+  "source": "sacnilk"
+ },
+ "Sonam_Kapoor": {
+  "instagram": 33110000,
+  "source": "sacnilk"
+ },
+ "Shilpa_Shetty": {
+  "instagram": 33060000,
+  "source": "sacnilk"
+ },
+ "Sidharth_Malhotra": {
+  "instagram": 31650000,
+  "source": "sacnilk"
+ },
+ "Nidhhi_Agerwal": {
+  "instagram": 30990000,
+  "source": "sacnilk"
  },
  "Tamannaah_Bhatia": {
-  "instagram": 25900000
+  "instagram": 28480000,
+  "source": "sacnilk"
+ },
+ "Sonakshi_Sinha": {
+  "instagram": 28350000,
+  "source": "sacnilk"
+ },
+ "Sonu_Sood": {
+  "instagram": 28060000,
+  "source": "sacnilk"
+ },
+ "Pooja_Hegde": {
+  "instagram": 27910000,
+  "source": "sacnilk"
+ },
+ "Allu_Arjun": {
+  "instagram": 27870000,
+  "source": "sacnilk"
+ },
+ "Janhvi_Kapoor": {
+  "instagram": 26800000,
+  "source": "sacnilk"
+ },
+ "Ranbir_Kapoor": {
+  "instagram": 26800000,
+  "source": "dataofstats"
+ },
+ "Ananya_Panday": {
+  "instagram": 26370000,
+  "source": "sacnilk"
+ },
+ "Kajal_Aggarwal": {
+  "instagram": 26290000,
+  "source": "sacnilk"
  },
  "Ram_Charan": {
-  "instagram": 23900000
+  "instagram": 24450000,
+  "source": "sacnilk"
+ },
+ "Rakul_Preet_Singh": {
+  "instagram": 23850000,
+  "source": "sacnilk"
+ },
+ "Riteish_Deshmukh": {
+  "instagram": 23720000,
+  "source": "sacnilk"
+ },
+ "Shruti_Haasan": {
+  "instagram": 23710000,
+  "source": "sacnilk"
  },
  "Vijay_Deverakonda": {
-  "instagram": 21700000
+  "instagram": 23340000,
+  "source": "sacnilk"
  },
- "Anupama_Parameswaran": {
-  "instagram": 16600000
+ "Vicky_Kaushal": {
+  "instagram": 21090000,
+  "source": "sacnilk"
  },
- "Prabhas": {
-  "instagram": 12800000
+ "Neha_Sharma": {
+  "instagram": 20050000,
+  "source": "sacnilk"
  },
- "Vijay_(actor)": {
-  "instagram": 16000000
+ "Yami_Gautam": {
+  "instagram": 19970000,
+  "source": "sacnilk"
+ },
+ "Taapsee_Pannu": {
+  "instagram": 19810000,
+  "source": "sacnilk"
+ },
+ "Kajol": {
+  "instagram": 18660000,
+  "source": "sacnilk"
  },
  "Keerthy_Suresh": {
-  "instagram": 18800000
+  "instagram": 18600000,
+  "source": "sacnilk"
  },
- "Silambarasan": {
-  "instagram": 13400000
+ "Malaika_Arora": {
+  "instagram": 18540000,
+  "source": "sacnilk"
  },
- "Suriya": {
-  "instagram": 9800000
+ "Esha_Gupta": {
+  "instagram": 17390000,
+  "source": "sacnilk"
  },
- "Sivakarthikeyan": {
-  "instagram": 8400000
+ "Ayushmann_Khurrana": {
+  "instagram": 16860000,
+  "source": "sacnilk"
  },
- "Dhanush": {
-  "instagram": 7700000
+ "Anupama_Parameswaran": {
+  "instagram": 16600000,
+  "source": "filmibeat_ml_2026_03"
+ },
+ "Vijay_(actor)": {
+  "instagram": 16000000,
+  "source": "cinehub"
  },
  "Dulquer_Salmaan": {
-  "instagram": 15900000
+  "instagram": 15860000,
+  "source": "sacnilk"
+ },
+ "Silambarasan": {
+  "instagram": 15480000,
+  "source": "sacnilk"
+ },
+ "Mahesh_Babu": {
+  "instagram": 15330000,
+  "source": "hypeauditor"
+ },
+ "Zareen_Khan": {
+  "instagram": 15320000,
+  "source": "sacnilk"
+ },
+ "Genelia_D'Souza": {
+  "instagram": 15170000,
+  "source": "sacnilk"
+ },
+ "Ileana_D'Cruz": {
+  "instagram": 15060000,
+  "source": "sacnilk"
+ },
+ "Aishwarya_Rai": {
+  "instagram": 14880000,
+  "source": "sacnilk"
  },
  "Yash_(actor)": {
-  "instagram": 14200000
+  "instagram": 14090000,
+  "source": "sacnilk"
+ },
+ "Kareena_Kapoor": {
+  "instagram": 13850000,
+  "source": "sacnilk"
+ },
+ "Prabhas": {
+  "instagram": 13780000,
+  "source": "sacnilk"
+ },
+ "Bipasha_Basu": {
+  "instagram": 13700000,
+  "source": "sacnilk"
+ },
+ "Preity_Zinta": {
+  "instagram": 13550000,
+  "source": "sacnilk"
+ },
+ "Amy_Jackson": {
+  "instagram": 13130000,
+  "source": "sacnilk"
+ },
+ "Sai_Pallavi": {
+  "instagram": 12930000,
+  "source": "sacnilk"
+ },
+ "Abhishek_Bachchan": {
+  "instagram": 12180000,
+  "source": "sacnilk"
+ },
+ "Ajay_Devgn": {
+  "instagram": 12100000,
+  "source": "sacnilk"
+ },
+ "Raashii_Khanna": {
+  "instagram": 11680000,
+  "source": "sacnilk"
+ },
+ "John_Abraham": {
+  "instagram": 11160000,
+  "source": "sacnilk"
+ },
+ "Aditi_Rao_Hydari": {
+  "instagram": 11150000,
+  "source": "sacnilk"
+ },
+ "Suriya": {
+  "instagram": 10660000,
+  "source": "sacnilk"
+ },
+ "Nani_(actor)": {
+  "instagram": 10480000,
+  "source": "sacnilk"
+ },
+ "Vidya_Balan": {
+  "instagram": 10190000,
+  "source": "sacnilk"
+ },
+ "Adah_Sharma": {
+  "instagram": 9940000,
+  "source": "sacnilk"
+ },
+ "Kangana_Ranaut": {
+  "instagram": 9810000,
+  "source": "sacnilk"
+ },
+ "Bhumi_Pednekar": {
+  "instagram": 9350000,
+  "source": "sacnilk"
+ },
+ "Tara_Sutaria": {
+  "instagram": 9260000,
+  "source": "sacnilk"
+ },
+ "Sivakarthikeyan": {
+  "instagram": 8400000,
+  "source": "filmibeat_ta_2025"
+ },
+ "N._T._Rama_Rao_Jr.": {
+  "instagram": 8100000,
+  "source": "andhravilas"
+ },
+ "Dhanush": {
+  "instagram": 7700000,
+  "source": "filmibeat_ta_2025"
+ },
+ "Mohanlal": {
+  "instagram": 6600000,
+  "source": "qoruz"
+ },
+ "Pawan_Kalyan": {
+  "instagram": 4000000,
+  "source": "instagram_profile"
  }
 }
