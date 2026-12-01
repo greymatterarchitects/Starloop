@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Camera, Check, ImagePlus, Megaphone, Palette, PenLine, Search, X } from 'lucide-react';
 import { useApi } from '../api.js';
-import { fanGet, fanPost, readImage, useFan } from '../fan.js';
+import { fanGet, peekFan, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, Skel } from '../components/ui.jsx';
 import { FanCard } from '../components/FeedCard.jsx';
 import { AuthSheet } from './StarClub.jsx';
@@ -14,7 +14,7 @@ export function PostPage() {
   const { id } = useParams();
   const nav = useNavigate();
   const fan = useFan();
-  const [post, setPost] = useState(null);
+  const [post, setPost] = useState(() => peekFan(`/api/fans/posts/${id}`));
   const [error, setError] = useState('');
   const [need, setNeed] = useState(null);
   const load = useCallback(() => fanGet(`/api/fans/posts/${id}`).then((p) => { setPost(p); setError(''); }).catch((e) => setError(e.message)), [id, fan.id]);

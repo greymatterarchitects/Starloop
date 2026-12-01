@@ -30,10 +30,25 @@ export async function fanPost(url, body) {
   return j;
 }
 
+/* Last good response per signed-in fan + URL, so pages draw instantly and refresh in the background. */
+const peekKey = (url) => `starloop:fc:${session?.user?.id || session?.id || 'anon'}:${url}`;
+export function peekFan(url) {
+  if (!url) return null;
+  try { const c = JSON.parse(localStorage.getItem(peekKey(url))); return c && Date.now() - c.at < 7 * 86400_000 ? c.data : null; } catch { return null; }
+}
+function keepFan(url, data) {
+  const k = peekKey(url), v = JSON.stringify({ at: Date.now(), data });
+  try { localStorage.setItem(k, v); } catch {
+    Object.keys(localStorage).filter((x) => x.startsWith('starloop:fc:')).forEach((x) => localStorage.removeItem(x));
+    try { localStorage.setItem(k, v); } catch {}
+  }
+}
+
 export async function fanGet(url) {
   const r = await fetch(url, { headers: authHeaders() });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status });
+  keepFan(url, j);
   return j;
 }
 

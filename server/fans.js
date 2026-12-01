@@ -965,7 +965,8 @@ fanRouter.get('/dm-contacts', route((req) => {
 }));
 
 /** #1 fan for several stars at once (for the Home trending tiles). ?ids=Prabhas,Allu_Arjun */
-fanRouter.get('/topfans', route((req) => {
+fanRouter.get('/topfans', route((req, res) => {
+  res.set('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=86400');
   const ids = String(req.query.ids || '').split(',').map((s) => starKey(s)).filter(Boolean).slice(0, 20);
   return Object.fromEntries(ids.map((id) => {
     const top = fanScores(id)[0];

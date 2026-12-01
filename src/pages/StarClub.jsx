@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Brain, CalendarClock, Camera, Check, Clapperboard, Megaphone, MessageCircle, Palette, PartyPopper, Plus, Share2, Star, Ticket, Trophy, Users, X } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
-import { fanGet, fanPost, readImage, useFan } from '../fan.js';
+import { fanGet, peekFan, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, ErrorNote, Skel, Verified } from '../components/ui.jsx';
 import { useStory } from '../components/StoryViewer.jsx';
 import FeedCard from '../components/FeedCard.jsx';
@@ -15,10 +15,10 @@ const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n
 const enc = encodeURIComponent;
 
 function useFanData(url, deps = []) {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => peekFan(url));
   const [error, setError] = useState('');
   const load = useCallback(() => (url ? fanGet(url).then((d) => { setData(d); setError(''); }).catch((e) => setError(e.message)) : Promise.resolve()), [url, ...deps]);
-  useEffect(() => { setData(null); load(); }, [load]);
+  useEffect(() => { setData(peekFan(url)); load(); }, [load]);
   return [data, load, error];
 }
 

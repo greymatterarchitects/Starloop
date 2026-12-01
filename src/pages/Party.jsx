@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BarChart3, Lock, PartyPopper, Plus, Send, Users, X } from 'lucide-react';
 import { timeAgo } from '../api.js';
-import { fanGet, fanPost, useFan } from '../fan.js';
+import { fanGet, peekFan, fanPost, useFan } from '../fan.js';
 import { Avatar, Skel } from '../components/ui.jsx';
 import { AuthSheet } from './StarClub.jsx';
 
@@ -13,7 +13,7 @@ export default function Party() {
   const { id } = useParams();
   const nav = useNavigate();
   const fan = useFan();
-  const [info, setInfo] = useState(null);
+  const [info, setInfo] = useState(() => peekFan(`/api/fans/party/${encodeURIComponent(id)}`));
   const [msgs, setMsgs] = useState([]);
   const [poll, setPoll] = useState(null);
   const [online, setOnline] = useState(0);

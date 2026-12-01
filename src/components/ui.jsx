@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Bell, House, UsersRound, MessageSquareMore, Plus, Star, User } from 'lucide-react';
 import { timeAgo, useLocal, useSeen } from '../api.js';
-import { fanGet, fanPost, useFan } from '../fan.js';
+import { fanGet, peekFan, fanPost, useFan } from '../fan.js';
 import { useT } from '../i18n.js';
 
 /* ---------- Logo: "starloop" wordmark, the "oo" drawn as an iridescent infinity loop with a sparkle ---------- */
@@ -39,7 +39,7 @@ export function ProfileAvatar({ ring = 'pink' }) {
 export function BellButton({ dot = 'red', plain }) {
   const fan = useFan();
   const nav = useNavigate();
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => peekFan('/api/fans/notifications'));
   const [open, setOpen] = useState(false);
   const box = useRef();
   const load = useCallback(() => { if (fan.registered) fanGet('/api/fans/notifications').then(setData).catch(() => {}); }, [fan.registered]);

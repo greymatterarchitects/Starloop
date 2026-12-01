@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCheck, MessageSquarePlus, MessagesSquare, Search, Send, Users, X } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
-import { fanGet, fanPost, useFan } from '../fan.js';
+import { fanGet, peekFan, fanPost, useFan } from '../fan.js';
 import { Avatar, BottomNavDiscover, Logo, ProfileAvatar, Skel } from '../components/ui.jsx';
 import { AuthSheet } from './StarClub.jsx';
 
@@ -26,7 +26,7 @@ export default function Messages() {
   const fan = useFan();
   const nav = useNavigate();
   const [tab, setTab] = useState('direct');
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => peekFan('/api/fans/dm'));
   const [q, setQ] = useState('');
   const [newChat, setNewChat] = useState(false);
   const [auth, setAuth] = useState(false);
@@ -149,7 +149,7 @@ export function MessageThread() {
   const { userId } = useParams();
   const nav = useNavigate();
   const fan = useFan();
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => peekFan(`/api/fans/dm/${userId}`));
   const [error, setError] = useState('');
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);

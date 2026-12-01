@@ -4,7 +4,7 @@ import { Share2, Swords, Trophy } from 'lucide-react';
 import { shareLink } from '../share.js';
 import { useT } from '../i18n.js';
 const ShareSheet = lazy(() => import('./ShareSheet.jsx'));
-import { fanGet, fanPost } from '../fan.js';
+import { fanGet, peekFan, fanPost } from '../fan.js';
 import { Avatar, Skel } from './ui.jsx';
 
 const enc = encodeURIComponent;
@@ -16,7 +16,7 @@ const left = (iso) => {
 
 /** Weekly Star vs Star battle for an industry. Votes from a star's Top 10 fans count double. */
 export default function BattleCard({ industry, fan, requireFan }) {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => peekFan(`/api/fans/battle?industry=${industry}`));
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
   const { t } = useT();

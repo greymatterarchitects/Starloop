@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Gift, Share2 } from 'lucide-react';
-import { fanGet } from '../fan.js';
+import { fanGet, peekFan } from '../fan.js';
 import { shareLink } from '../share.js';
 import { useT } from '../i18n.js';
 const ShareSheet = lazy(() => import('./ShareSheet.jsx'));
@@ -9,7 +9,7 @@ const LADDER = [['Bronze Fan', 1], ['Silver Fan', 3], ['Gold Fan', 10], ['Platin
 
 /** Invite friends → climb Bronze / Silver / Gold / Platinum. Only friends who become active count. */
 export default function InviteCard({ fan }) {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => peekFan('/api/fans/invites'));
   const [sharing, setSharing] = useState(false);
   const { t } = useT();
   useEffect(() => { if (fan.registered) fanGet('/api/fans/invites').then(setData).catch(() => {}); }, [fan.id]);

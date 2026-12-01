@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Palette, Brain, Camera, Crown, LogOut, Megaphone, MessageCircle, MessagesSquare, PenLine, Pencil, Ticket, Trophy , Cake, Flag, UsersRound } from 'lucide-react';
-import { fanGet, fanPost, readImage, useFan } from '../fan.js';
+import { fanGet, peekFan, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, Skel } from '../components/ui.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import FeedCard from '../components/FeedCard.jsx';
@@ -13,7 +13,7 @@ export default function FanProfile() {
   const nav = useNavigate();
   const fan = useFan();
   const isMe = !!fan.id && id === fan.id;
-  const [p, setP] = useState(null);
+  const [p, setP] = useState(() => peekFan(`/api/fans/users/${id}`));
   const [error, setError] = useState('');
   const [tab, setTab] = useState('all');
   const [showClubs, setShowClubs] = useState(false);

@@ -27,7 +27,7 @@ app.get('/uploads/:name', async (req, res) => {
 });
 app.use(express.json({ limit: '20kb' }));
 // Public, non-personal data can be served from Vercel's CDN: instant for visitors, fresh within minutes.
-const CDN = { '/api/portraits': 86400, '/api/stars': 600, '/api/news': 600, '/api/clubs': 600, '/api/movies': 3600, '/api/industries': 86400, '/api/search': 3600, '/api/sources': 900 };
+const CDN = { '/api/portraits': 86400, '/api/stars': 600, '/api/news': 600, '/api/clubs': 600, '/api/movies': 3600, '/api/industries': 86400, '/api/search': 3600, '/api/sources': 900, '/api/feed': 600, '/api/fanbase': 120, '/api/chat/rooms': 30 };
 app.use((req, res, next) => {
   if (req.method === 'GET') {
     const hit = Object.keys(CDN).find((p) => req.path === p || req.path.startsWith(p + '/'));

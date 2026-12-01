@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Cake, Share2, X } from 'lucide-react';
-import { fanGet, fanPost } from '../fan.js';
+import { fanGet, peekFan, fanPost } from '../fan.js';
 import { baseCity, useCity } from '../location.js';
 import { shareLink } from '../share.js';
 import { t, useT } from '../i18n.js';
@@ -12,7 +12,7 @@ const when = (d) => (d === 0 ? t('Today!') : d === 1 ? t('Tomorrow') : t('In {n}
 
 /** Birthday drive: a group wish wall that opens two weeks before a star's birthday, with a fan goal. */
 export default function BirthdayWall({ star, fan, act }) {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => peekFan(`/api/fans/club/${encodeURIComponent(star.id)}/birthday`));
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
