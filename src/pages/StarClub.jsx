@@ -397,7 +397,7 @@ export const JoinSheet = AuthSheet;
 
 /* Star rating as a holographic admission ticket (popularity from this week's Wikipedia readers). */
 function RatingTicket({ star, rating }) {
-  const score = star ? star.score.toFixed(1) : '–';
+  const score = star ? Number(star.score || 0).toFixed(1) : '–';
   const serial = star ? String(Math.abs([...star.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))).slice(0, 6).padStart(6, '0') : '000000';
   return (
     <div className="ticket" title={star ? `Popularity ${score}/10 from this week's Wikipedia readers` : ''}>

@@ -159,7 +159,7 @@ const byDeadline = (p, until) => Promise.race([p, new Promise((r) => setTimeout(
 
 export async function industryStars(id, scope = 'global') {
   let partial = false;
-  return cached(`stars:${id}:${scope}:${INDUSTRIES[id].roster.length}`, 2 * H, async (previous) => {
+  return cached(`stars:v3:${id}:${scope}:${INDUSTRIES[id].roster.length}`, 2 * H, async (previous) => {
     const before = new Map((Array.isArray(previous) ? previous : []).map((r) => [r.id, r]));
     const ind = INDUSTRIES[id];
     const list = await roster(id);

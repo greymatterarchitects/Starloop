@@ -70,7 +70,8 @@ app.get('/api/portraits', wrap(async (req) => {
 // Stars ordered by fan base: StarLoop followers, then club members, then 12-month Wikipedia readership.
 app.get('/api/fanbase', wrap(async (req) => {
   await ensureFresh();
-  const list = validIndustry(req.query.industry) ? await industryStars(req.query.industry, 'global') : (await allStars('global')).slice(0, 40);
+  // Only the top 80 by current popularity: a yearly-views lookup for every one of 500 stars would be slow.
+  const list = (validIndustry(req.query.industry) ? await industryStars(req.query.industry, 'global') : await allStars('global')).slice(0, 80);
   const rows = await Promise.all(list.map(async (s) => ({ ...s, ...fanBase(s.id), yearlyViews: await yearlyViews(s.id) })));
   rows.sort((a, b) => b.followers - a.followers || b.members - a.members || b.yearlyViews - a.yearlyViews);
   return { stars: rows.slice(0, Number(req.query.limit) || 20) };

@@ -84,7 +84,7 @@ export default function Home() {
                 <Bar label={t('Trend Score')} value={s.trend} kind="trend" />
                 <Bar label={t('Engagement')} value={s.engagement} kind="eng" />
               </span>
-              <span className="trow__score"><small>{t('Score')}</small><b>{s.score.toFixed(1)}</b></span>
+              <span className="trow__score"><small>{t('Score')}</small><b>{Number(s.score || 0).toFixed(1)}</b></span>
             </button>
           ) : (
             <div key={i} className="trow"><Skel w={30} h={30} r={99} /><Skel w={42} h={42} r={99} /><Skel w="40%" h={26} /><Skel w={38} h={34} /></div>

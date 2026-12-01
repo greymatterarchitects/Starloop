@@ -35,7 +35,7 @@ export default function TrendingAll() {
             <span className="trow__who"><b>{s.name}</b><small>{s.industryLabel} · {s.role}</small></span>
             <span className="trow__stat"><b>{s.weeklyViews.toLocaleString('en-IN')}</b><small>views / 7d</small></span>
             <span className={`trow__delta ${s.growthPct >= 0 ? 'up' : 'down'}`}>{s.growthPct >= 0 ? '▲' : '▼'} {Math.abs(s.growthPct)}%</span>
-            <span className="trow__score"><small>Score</small><b>{s.score.toFixed(1)}</b></span>
+            <span className="trow__score"><small>Score</small><b>{Number(s.score || 0).toFixed(1)}</b></span>
           </button>
         ))}
       </div>
