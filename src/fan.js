@@ -98,3 +98,6 @@ export function readImage(file, max = 1280) {
     img.src = URL.createObjectURL(file);
   });
 }
+
+/** Signs this browser in with a token from the server (used after a password reset). */
+export function startSession(r) { setSession({ token: r.token, user: r.user }); }

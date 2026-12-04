@@ -17,7 +17,7 @@ const FILE = path.join(DIR, 'db.json');
 export const UPLOADS = path.join(DIR, 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
 
-const empty = () => ({ wallets: {}, starOnce: {}, redeems: [], predictions: {}, users: {}, sessions: {}, clubs: {}, starFollows: {}, fanFollows: {}, posts: [], checkins: {}, quiz: {}, notifications: [], bestRank: {}, battles: {}, dms: {}, dmRead: {}, campaigns: {}, cityVotes: {} });
+const empty = () => ({ resets: {}, wallets: {}, starOnce: {}, redeems: [], predictions: {}, users: {}, sessions: {}, clubs: {}, starFollows: {}, fanFollows: {}, posts: [], checkins: {}, quiz: {}, notifications: [], bestRank: {}, battles: {}, dms: {}, dmRead: {}, campaigns: {}, cityVotes: {} });
 let db = empty();
 if (!redis) { try { db = { ...empty(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { db = empty(); } }
 console.log(`Fan data storage: ${storageKind}`);
@@ -326,6 +326,76 @@ fanRouter.post('/auth/password', route(async (req) => {
   for (const [k, s] of Object.entries(db.sessions)) if (s.userId === uid && k !== keep) delete db.sessions[k];
   save();
   return { ok: true };
+}));
+
+/* ----- password reset by email (Resend: set RESEND_API_KEY and STARLOOP_MAIL_FROM on Vercel) -----
+   The emailed link holds a random token; only its hash is stored. It works once and expires in 30 minutes. */
+const RESET_MINUTES = 30;
+// STARLOOP_MAIL_LOG=1 (local testing only): write emails to the server log instead of sending them.
+const mailReady = () => !!process.env.RESEND_API_KEY || process.env.STARLOOP_MAIL_LOG === '1';
+// Never built from the request's Host header: an attacker could fake it so a real reset email links to their
+// site. STARLOOP_SITE_URL (e.g. a custom domain) wins, then Vercel's own production address, then localhost.
+const siteUrl = () => (process.env.STARLOOP_SITE_URL
+  || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5280')).replace(/\/+$/, '');
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+async function sendMail(to, subject, html, text) {
+  if (!process.env.RESEND_API_KEY) { console.log(`[mail log] to ${to}: ${subject}\n${text}`); return; }
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: process.env.STARLOOP_MAIL_FROM || 'StarLoop <onboarding@resend.dev>', to: [to], subject, html, text }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) console.warn('reset email failed', r.status, (await r.text()).slice(0, 200));
+}
+
+fanRouter.get('/auth/reset-available', route(() => ({ available: mailReady() })));
+
+// Always answers the same way, so it can't be used to find out which emails have accounts.
+fanRouter.post('/auth/forgot', route(async (req) => {
+  need(mailReady(), 'Password reset by email isn’t set up yet', 503);
+  await limit(`forgot:ip:${ipOf(req)}`, 10, 3600, 'Too many reset requests from this network. Try again in an hour');
+  const email = clean(req.body?.email, 120).toLowerCase();
+  need(/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email), 'Enter a valid email');
+  const u = Object.values(db.users).find((x) => x.email === email);
+  if (u && (await hit(`forgot:${u.id}`, 3600)) <= 3) { // at most 3 emails an hour per account
+    const token = crypto.randomBytes(32).toString('hex');
+    db.resets ||= {};
+    for (const [k, r] of Object.entries(db.resets)) if (r.userId === u.id || new Date(r.expires) < new Date()) delete db.resets[k]; // one live link per account
+    db.resets[crypto.createHash('sha256').update(token).digest('hex')] = { userId: u.id, expires: new Date(Date.now() + RESET_MINUTES * 60_000).toISOString() };
+    save();
+    const link = `${siteUrl()}/reset?token=${token}`;
+    await sendMail(u.email, 'Reset your StarLoop password',
+      `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#2b2145">
+        <h2 style="margin:0 0 12px">Reset your password</h2>
+        <p>Hi ${escHtml(u.name)}, we got a request to reset the password for your StarLoop account.</p>
+        <p style="margin:24px 0"><a href="${link}" style="background:#7b4fd0;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Choose a new password</a></p>
+        <p style="font-size:13px;color:#6a5b7a">This link works once and expires in ${RESET_MINUTES} minutes. If you didn’t ask for this, ignore this email; your password stays the same.</p>
+      </div>`,
+      `Hi ${u.name}, reset your StarLoop password here (works once, expires in ${RESET_MINUTES} minutes): ${link}\nIf you didn't ask for this, ignore this email.`);
+  }
+  return { ok: true };
+}));
+
+// Sets the new password from an emailed link, signs out every device, and logs this one in.
+fanRouter.post('/auth/reset', route(async (req) => {
+  await limit(`reset:ip:${ipOf(req)}`, 20, 3600, 'Too many attempts. Try again in an hour');
+  const token = String(req.body?.token || '');
+  need(/^[a-f0-9]{64}$/.test(token), 'This reset link is invalid. Ask for a new one', 400);
+  const key = crypto.createHash('sha256').update(token).digest('hex');
+  const r = db.resets?.[key];
+  need(r && new Date(r.expires) > new Date() && db.users[r.userId], 'This reset link has expired or was already used. Ask for a new one', 400);
+  const u = db.users[r.userId];
+  const pw = String(req.body?.password || '').slice(0, 200);
+  const problem = passwordProblem(pw, u.email, u.name);
+  need(!problem, problem);
+  u.pass = hashPassword(pw);
+  delete db.resets[key];
+  for (const [k, s] of Object.entries(db.sessions)) if (s.userId === u.id) delete db.sessions[k];
+  const fresh = newSession(u.id);
+  save();
+  return { token: fresh, user: publicUser(u) };
 }));
 
 // Sign out on every device (e.g. a lost phone).

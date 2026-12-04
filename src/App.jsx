@@ -15,6 +15,7 @@ const FanProfile = lazy(() => import('./pages/FanProfile.jsx'));
 const Party = lazy(() => import('./pages/Party.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
 const NewsPage = lazy(() => import('./pages/NewsPage.jsx'));
+const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'));
 import { StoryProvider } from './components/StoryViewer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
@@ -46,6 +47,7 @@ export default function App() {
             <Route path="/party/:id" element={<Party />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/news/:id" element={<NewsPage />} />
+            <Route path="/reset" element={<ResetPassword />} />
             <Route path="*" element={<Home />} />
           </Routes>
           </Suspense>

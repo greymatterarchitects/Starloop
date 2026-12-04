@@ -253,3 +253,12 @@ button.photo-grid__cell { border: 0; padding: 0; cursor: zoom-in; }
 .security__row .club-btn { display: inline-flex; align-items: center; gap: 5px; }
 .security__form { display: flex; flex-direction: column; gap: 8px; }
 .security__ok { margin: 0; font: 600 12.5px var(--sans); color: #2f9e44; }
+.auth__forgot { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 14px; background: #f6f0fd; }
+.auth__forgot small { font: 500 12.5px var(--sans); color: #4b3a63; }
+.auth__forgot .club-btn { align-self: flex-start; }
+.auth__forgot-err { font: 500 12px var(--sans); font-style: normal; color: #c92a2a; }
+.reset-page { padding-bottom: 40px; }
+.reset { display: flex; flex-direction: column; gap: 12px; max-width: 420px; margin: 8px auto 0; padding: 18px; border-radius: 24px; background: rgba(255,255,255,.92); border: 1px solid var(--glass-line); }
+.reset h1 { margin: 0 0 4px; font: 700 20px var(--round); color: var(--ink); }
+.reset__ok { display: flex; align-items: center; gap: 6px; color: #2f9e44 !important; }
+.reset__home { align-self: center; margin-top: 4px; }

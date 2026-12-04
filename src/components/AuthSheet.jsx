@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { fanPost } from '../fan.js';
 import { AlertCircle, Check, Eye, EyeOff, Lock, Mail, ShieldCheck, User, X } from 'lucide-react';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 const COMMON = ['password', '12345678', '123456789', 'qwerty', 'iloveyou', 'abcd1234', 'starloop', 'letmein', 'welcome'];
 
 /** How strong a new password is: 0–4, with the checks fans see ticked off. */
-function strength(pw, email, name) {
+export function strength(pw, email, name) {
   const checks = {
     length: pw.length >= 8,
     mix: /[a-z]/i.test(pw) && /[^a-z]/i.test(pw),
@@ -20,7 +21,7 @@ function strength(pw, email, name) {
   if (score < 0) score = 0;
   return { checks, score, ok };
 }
-const LEVEL = ['Too weak', 'Weak', 'Okay', 'Good', 'Strong'];
+export const LEVEL = ['Too weak', 'Weak', 'Okay', 'Good', 'Strong'];
 
 /** Sign up / log in sheet. Opens on <body>, above everything on the page. */
 export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup' }) {
@@ -123,7 +124,7 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
         {!signup && (
           <button type="button" className="auth__link" onClick={() => setForgot((v) => !v)}>Forgot password?</button>
         )}
-        {forgot && <p className="auth__note">Password reset by email isn’t available yet. If you’re locked out, create a new account; your old one stays safe.</p>}
+        {forgot && <ForgotForm initialEmail={email} />}
 
         {/* Hidden from people; bots fill it in and get turned away. */}
         <input className="auth__trap" tabIndex={-1} autoComplete="off" aria-hidden="true" value={website} onChange={(e) => setWebsite(e.target.value)} name="website" />
@@ -137,5 +138,28 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
       </form>
     </div>,
     document.body,
+  );
+}
+
+/** "Forgot password?": emails a one-time reset link. The answer is the same whether or not the account exists. */
+function ForgotForm({ initialEmail }) {
+  const [email, setEmail] = useState(initialEmail || '');
+  const [state, setState] = useState('idle'); // idle | busy | sent | unavailable
+  const [err, setErr] = useState('');
+  const send = async () => {
+    if (!EMAIL_RE.test(email.trim())) return setErr('Enter the email you signed up with');
+    setErr(''); setState('busy');
+    try { await fanPost('/api/fans/auth/forgot', { email: email.trim() }); setState('sent'); }
+    catch (x) { if (x.status === 503) setState('unavailable'); else { setErr(x.message); setState('idle'); } }
+  };
+  if (state === 'sent') return <p className="auth__note">If an account uses <b>{email.trim()}</b>, we’ve emailed a link to reset the password. It works once and expires in 30 minutes. Check your spam folder too.</p>;
+  if (state === 'unavailable') return <p className="auth__note">Password reset by email isn’t available yet. If you’re locked out, create a new account; your old one stays safe.</p>;
+  return (
+    <div className="auth__forgot">
+      <small>We’ll email you a link to choose a new password.</small>
+      <div className="auth__input"><Mail size={16} /><input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } }} placeholder="you@example.com" autoComplete="email" autoCapitalize="off" /></div>
+      {err && <em className="auth__forgot-err">{err}</em>}
+      <button type="button" className="club-btn" onClick={send} disabled={state === 'busy'}>{state === 'busy' ? 'Sending…' : 'Email me a reset link'}</button>
+    </div>
   );
 }
