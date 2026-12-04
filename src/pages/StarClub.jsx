@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { sized } from '../img.js';
 import { useCity } from '../location.js';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -313,7 +314,7 @@ function Composer({ starId, meta, onClose, onPosted }) {
       onPosted();
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
-  return (
+  return createPortal(
     <div className="sheet" onClick={onClose}>
       <form className="sheet__panel" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <header><b>New in {meta.starName}’s club</b><button type="button" onClick={onClose} aria-label="Close"><X size={20} /></button></header>
@@ -338,7 +339,8 @@ function Composer({ starId, meta, onClose, onPosted }) {
           <button className="club-btn club-btn--primary" disabled={busy || (!text.trim() && !image)}>{busy ? 'Posting…' : kind === 'campaign' ? 'Launch' : kind === 'art' ? 'Submit art' : 'Post'}</button>
         </footer>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -359,8 +361,9 @@ export function AuthSheet({ fan, onClose, onDone }) {
       onDone?.();
     } catch (x) { setErr(x.message); if (x.status === 409) setMode('login'); } finally { setBusy(false); }
   };
-  return (
-    <div className="sheet" onClick={onClose}>
+  // On <body>, above everything: inside a page some sections draw on top of it.
+  return createPortal(
+    <div className="sheet sheet--top sheet--auth" onClick={onClose}>
       <form className="sheet__panel" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
         <header><b>{mode === 'signup' ? 'Create your fan account' : 'Welcome back'}</b><button type="button" onClick={onClose} aria-label="Close"><X size={20} /></button></header>
         <div className="seg seg--wide">
@@ -373,7 +376,8 @@ export function AuthSheet({ fan, onClose, onDone }) {
         {err && <p className="error-note">{err}</p>}
         <footer><small className="page-sub" style={{ margin: 0 }}>Your password is stored hashed.</small><button className="club-btn club-btn--primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Log in'}</button></footer>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
 export const JoinSheet = AuthSheet;

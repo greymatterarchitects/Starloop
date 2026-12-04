@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCheck, MessageSquarePlus, MessagesSquare, Search, Send, Users, X } from 'lucide-react';
@@ -117,7 +118,7 @@ function NewChat({ onClose, onPick }) {
     const t = setTimeout(() => fanGet(`/api/fans/dm-contacts${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`).then(setList).catch(() => setList([])), 200);
     return () => clearTimeout(t);
   }, [q]);
-  return (
+  return createPortal(
     <div className="sheet" onClick={onClose}>
       <div className="sheet__panel sheet__panel--tall" onClick={(e) => e.stopPropagation()}>
         <header><b>New message</b><button onClick={onClose} aria-label="Close"><X size={20} /></button></header>
@@ -131,7 +132,8 @@ function NewChat({ onClose, onPick }) {
           </button>
         ))}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

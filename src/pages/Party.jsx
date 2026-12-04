@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { sized } from '../img.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -128,7 +129,7 @@ function PollForm({ onClose, onCreate }) {
   const [q, setQ] = useState('');
   const [opts, setOpts] = useState(['', '']);
   const [err, setErr] = useState('');
-  return (
+  return createPortal(
     <div className="sheet" onClick={onClose}>
       <form className="sheet__panel" onClick={(e) => e.stopPropagation()} onSubmit={(e) => {
         e.preventDefault();
@@ -143,6 +144,7 @@ function PollForm({ onClose, onCreate }) {
         {err && <p className="error-note">{err}</p>}
         <footer><span /><button className="club-btn club-btn--primary">Start poll</button></footer>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -171,3 +171,5 @@ html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body {
 /* reel maker sits above the bottom nav bar, which otherwise covers its main button */
 .sheet--reel { z-index: 1000; }
 .reel__thumbs img, .reel__add { aspect-ratio: 3 / 4; }
+.sheet--auth { z-index: 1000; }
+.sheet { z-index: 1000; }

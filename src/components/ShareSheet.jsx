@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { authHeaders, fanPost } from '../fan.js';
 import { useEffect, useState } from 'react';
 import { Download, Link2, Share2, X } from 'lucide-react';
@@ -22,7 +23,7 @@ export default function ShareSheet({ card, text, url, filename = 'starloop.png',
   };
   const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); done('link'); } catch {} };
 
-  return (
+  return createPortal(
     <div className="sheet sheet--top" onClick={onClose}>
       <div className="sheet__panel share-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Share">
         <header><b>{t('Share')}</b><button type="button" onClick={onClose} aria-label="Close"><X size={20} /></button></header>
@@ -38,6 +39,7 @@ export default function ShareSheet({ card, text, url, filename = 'starloop.png',
         </div>
         {starsMsg && <p className="share-sheet__stars">⭐ {starsMsg}</p>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

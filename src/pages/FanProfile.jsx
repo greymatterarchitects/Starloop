@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Palette, Brain, Camera, Crown, LogOut, Megaphone, MessageCircle, MessagesSquare, PenLine, Pencil, Ticket, Trophy , Cake, Flag, UsersRound } from 'lucide-react';
@@ -129,7 +130,7 @@ function EditSheet({ fan, profile, onClose, onSaved }) {
   const [avatar, setAvatar] = useState(null);
   const [err, setErr] = useState('');
   const file = useRef();
-  return (
+  return createPortal(
     <div className="sheet" onClick={onClose}>
       <form className="sheet__panel" onClick={(e) => e.stopPropagation()} onSubmit={async (e) => {
         e.preventDefault();
@@ -145,6 +146,7 @@ function EditSheet({ fan, profile, onClose, onSaved }) {
         {err && <p className="error-note">{err}</p>}
         <footer><button type="button" className="club-btn" onClick={onClose}>Cancel</button><button className="club-btn club-btn--primary">Save</button></footer>
       </form>
-    </div>
+    </div>,
+    document.body,
   );
 }
