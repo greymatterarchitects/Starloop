@@ -55,8 +55,8 @@ export async function fanGet(url) {
 export function useFan() {
   const [s, set] = useState(session);
   useEffect(() => { listeners.add(set); return () => listeners.delete(set); }, []);
-  const signup = useCallback(async (email, password, name) => {
-    const r = await fanPost('/api/fans/auth/signup', { email, password, name, ref: localStorage.getItem('starloop:ref') || undefined });
+  const signup = useCallback(async (email, password, name, extra = {}) => {
+    const r = await fanPost('/api/fans/auth/signup', { email, password, name, ref: localStorage.getItem('starloop:ref') || undefined, ...extra });
     localStorage.removeItem('starloop:ref');
     setSession({ token: r.token, user: r.user });
   }, []);

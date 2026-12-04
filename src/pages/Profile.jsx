@@ -8,6 +8,7 @@ import SearchBox from '../components/SearchBox.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import InviteCard from '../components/InviteCard.jsx';
 import StarsWallet from '../components/StarsWallet.jsx';
+import AccountSecurity from '../components/AccountSecurity.jsx';
 import { LANGS, setLang, useT } from '../i18n.js';
 
 export default function Profile() {
@@ -55,6 +56,7 @@ export default function Profile() {
       </section>
       <StarsWallet fan={fan} />
       <InviteCard fan={fan} />
+      <AccountSecurity fan={fan} />
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
 
       <h2 className="sec-title">Following ({follows.length})</h2>

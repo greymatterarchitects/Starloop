@@ -1,3 +1,4 @@
+import AuthSheet from '../components/AuthSheet.jsx';
 import { createPortal } from 'react-dom';
 import { sized } from '../img.js';
 import { useCity } from '../location.js';
@@ -351,42 +352,8 @@ function Composer({ starId, meta, onClose, onPosted }) {
 }
 
 /* ---------- Sign up / log in ---------- */
-export function AuthSheet({ fan, onClose, onDone }) {
-  const [mode, setMode] = useState('signup');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [err, setErr] = useState('');
-  const [busy, setBusy] = useState(false);
-  const submit = async (e) => {
-    e.preventDefault();
-    setErr(''); setBusy(true);
-    try {
-      if (mode === 'signup') await fan.signup(email, password, name);
-      else await fan.login(email, password);
-      onDone?.();
-    } catch (x) { setErr(x.message); if (x.status === 409) setMode('login'); } finally { setBusy(false); }
-  };
-  // On <body>, above everything: inside a page some sections draw on top of it.
-  return createPortal(
-    <div className="sheet sheet--top sheet--auth" onClick={onClose}>
-      <form className="sheet__panel" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-        <header><b>{mode === 'signup' ? 'Create your fan account' : 'Welcome back'}</b><button type="button" onClick={onClose} aria-label="Close"><X size={20} /></button></header>
-        <div className="seg seg--wide">
-          <button type="button" className={mode === 'signup' ? 'is-active' : ''} onClick={() => setMode('signup')}>Sign up</button>
-          <button type="button" className={mode === 'login' ? 'is-active' : ''} onClick={() => setMode('login')}>Log in</button>
-        </div>
-        {mode === 'signup' && <input className="sheet__input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name" maxLength={30} autoComplete="nickname" />}
-        <input className="sheet__input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" autoComplete="email" />
-        <input className="sheet__input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={mode === 'signup' ? 'Password (8+ characters)' : 'Password'} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} />
-        {err && <p className="error-note">{err}</p>}
-        <footer><small className="page-sub" style={{ margin: 0 }}>Your password is stored hashed.</small><button className="club-btn club-btn--primary" disabled={busy}>{busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Log in'}</button></footer>
-      </form>
-    </div>,
-    document.body,
-  );
-}
-export const JoinSheet = AuthSheet;
+// The sign-up / log-in sheet lives in its own component; exported here too so existing imports keep working.
+export { AuthSheet };export const JoinSheet = AuthSheet;
 
 /* Star rating as a holographic admission ticket (popularity from this week's Wikipedia readers). */
 function RatingTicket({ star, rating }) {

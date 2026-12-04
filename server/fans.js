@@ -64,17 +64,62 @@ function checkPassword(pw, stored) {
   const a = Buffer.from(hash, 'hex'), b = crypto.scryptSync(pw, salt, 64);
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+// Used when an email has no account, so a wrong email takes as long as a wrong password
+// (otherwise response time reveals which emails are registered).
+const DUMMY_HASH = hashPassword('not-a-real-password-' + crypto.randomBytes(8).toString('hex'));
+
+const SESSION_DAYS = 60;          // a login stays valid this long
+const MAX_SESSIONS_PER_USER = 10; // oldest logins are signed out beyond this
 function newSession(userId) {
   const token = crypto.randomBytes(32).toString('hex');
   db.sessions[crypto.createHash('sha256').update(token).digest('hex')] = { userId, at: now() };
+  const mine = Object.entries(db.sessions).filter(([, s]) => s.userId === userId).sort((a, b) => a[1].at.localeCompare(b[1].at));
+  mine.slice(0, Math.max(0, mine.length - MAX_SESSIONS_PER_USER)).forEach(([k]) => delete db.sessions[k]);
   return token;
 }
 function userFromReq(req) {
   const m = /^Bearer ([a-f0-9]{64})$/.exec(req.get('authorization') || '');
   if (!m) return null;
-  const s = db.sessions[crypto.createHash('sha256').update(m[1]).digest('hex')];
-  return s && db.users[s.userId] ? s.userId : null;
+  const key = crypto.createHash('sha256').update(m[1]).digest('hex');
+  const s = db.sessions[key];
+  if (!s || !db.users[s.userId]) return null;
+  if (Date.now() - new Date(s.at).getTime() > SESSION_DAYS * 864e5) { delete db.sessions[key]; save(); return null; }
+  return s.userId;
 }
+
+/* ---------- abuse limits (Redis counters shared by all servers; memory when running locally) ---------- */
+const memHits = new Map();
+async function hit(key, windowSec) {
+  if (redis?.incr) {
+    const k = `starloop:rl:${key}`;
+    const n = await redis.incr(k);
+    if (n === 1) await redis.expire(k, windowSec);
+    return n;
+  }
+  const e = memHits.get(key);
+  if (!e || e.until < Date.now()) { memHits.set(key, { n: 1, until: Date.now() + windowSec * 1000 }); return 1; }
+  return ++e.n;
+}
+async function limit(key, max, windowSec, msg) {
+  const n = await hit(key, windowSec);
+  need(n <= max, msg, 429);
+}
+const ipOf = (req) => String(req.ip || req.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
+
+/* ---------- password & email rules ---------- */
+const COMMON_PASSWORDS = new Set(['password', 'password1', 'password123', '12345678', '123456789', '1234567890', 'qwerty123', 'qwertyuiop', '11111111', '00000000', 'iloveyou', 'abcd1234', 'abc12345', 'letmein1', 'welcome1', 'admin123', 'starloop', 'starloop1', 'sunshine', 'princess', 'football', 'baseball', 'superman', 'whatever', 'trustno1', 'passw0rd', 'india123', 'prabhas123', 'qwerty12', '1q2w3e4r', 'asdfghjk', 'zxcvbnm1']);
+function passwordProblem(pw, email, name) {
+  if (pw.length < 8) return 'Password must be at least 8 characters';
+  if (pw.length > 128) return 'Password is too long (128 characters max)';
+  if (!/[a-z]/i.test(pw) || !/[^a-z]/i.test(pw)) return 'Use letters and at least one number or symbol';
+  const low = pw.toLowerCase();
+  if (COMMON_PASSWORDS.has(low) || /^(.)\1+$/.test(pw)) return 'That password is too common. Pick something harder to guess';
+  const local = email.split('@')[0];
+  if ((local.length >= 4 && low.includes(local)) || (name.length >= 4 && low.includes(name.toLowerCase().replace(/\s+/g, '')))) return 'Don’t use your email or name in your password';
+  return null;
+}
+// Throwaway inboxes are a common way to farm referral Stars.
+const DISPOSABLE = new Set(['mailinator.com', 'guerrillamail.com', 'guerrillamail.info', 'sharklasers.com', '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com', 'trashmail.com', 'getnada.com', 'dispostable.com', 'maildrop.cc', 'throwawaymail.com', 'fakeinbox.com', 'mintemail.com', 'mohmal.com', 'emailondeck.com', 'tempail.com', 'moakt.com', 'spamgourmet.com']);
 
 function publicUser(u) {
   if (!u) return null;
@@ -228,12 +273,21 @@ const route = (fn) => async (req, res) => {
 const authed = (req) => { need(req.uid, 'Please sign in first', 401); return req.uid; };
 
 // ----- auth -----
-fanRouter.post('/auth/signup', route((req) => {
-  const email = clean(req.body?.email, 120).toLowerCase(), pw = String(req.body?.password || ''), name = clean(req.body?.name, 30);
-  need(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Enter a valid email');
-  need(!Object.values(db.users).some((u) => u.email === email), 'An account with this email already exists — log in instead', 409);
-  need(pw.length >= 8, 'Password must be at least 8 characters');
+fanRouter.post('/auth/signup', route(async (req) => {
+  // Bots: a hidden field people never see or fill, and a form filled in under 2 seconds.
+  need(!req.body?.website, 'Sign-up failed. Please try again', 400);
+  need(!(Number(req.body?.elapsed) >= 0 && Number(req.body.elapsed) < 2000), 'That was quick! Please try again', 400);
+  // Many fans share one internet address (mobile carriers, college Wi-Fi), so these limits are generous:
+  // 40 tries an hour, and 10 accounts actually created an hour (counted below, once the details are valid).
+  await limit(`signuptry:${ipOf(req)}`, 40, 3600, 'Too many sign-up attempts from this network. Try again in an hour');
+  const email = clean(req.body?.email, 120).toLowerCase(), pw = String(req.body?.password || '').slice(0, 200), name = clean(req.body?.name, 30);
+  need(/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email), 'Enter a valid email');
+  need(!DISPOSABLE.has(email.split('@')[1]), 'Please use your regular email, not a temporary one');
   need(name.length >= 2, 'Pick a display name (2+ characters)');
+  const problem = passwordProblem(pw, email, name);
+  need(!problem, problem);
+  need(!Object.values(db.users).some((u) => u.email === email), 'An account with this email already exists. Log in instead', 409);
+  await limit(`signup:${ipOf(req)}`, 10, 3600, 'Too many new accounts from this network. Try again in an hour');
   const id = newId();
   const ref = clean(req.body?.ref, 20);
   db.users[id] = { id, email, pass: hashPassword(pw), name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null };
@@ -243,13 +297,43 @@ fanRouter.post('/auth/signup', route((req) => {
   return { token, user: publicUser(db.users[id]) };
 }));
 
-fanRouter.post('/auth/login', route((req) => {
-  const email = clean(req.body?.email, 120).toLowerCase(), pw = String(req.body?.password || '');
+fanRouter.post('/auth/login', route(async (req) => {
+  const email = clean(req.body?.email, 120).toLowerCase(), pw = String(req.body?.password || '').slice(0, 200);
+  // Guessing limits: 30 tries per network and 8 per email every 15 minutes.
+  await limit(`login:ip:${ipOf(req)}`, 30, 900, 'Too many login attempts. Wait 15 minutes and try again');
+  const failKey = `loginfail:${crypto.createHash('sha256').update(email).digest('hex').slice(0, 24)}`;
   const u = Object.values(db.users).find((x) => x.email === email);
-  need(u && checkPassword(pw, u.pass), 'Wrong email or password', 401);
+  const ok = checkPassword(pw, u ? u.pass : DUMMY_HASH) && !!u; // same work whether or not the email exists
+  if (!ok) {
+    await limit(failKey, 8, 900, 'Too many wrong passwords for this account. Wait 15 minutes and try again');
+    throw err('Wrong email or password', 401);
+  }
   const token = newSession(u.id);
   save();
   return { token, user: publicUser(u) };
+}));
+
+// Change password: needs the current one; every other device is signed out.
+fanRouter.post('/auth/password', route(async (req) => {
+  const uid = authed(req), u = db.users[uid];
+  await limit(`pwchange:${uid}`, 5, 900, 'Too many attempts. Wait 15 minutes and try again');
+  need(checkPassword(String(req.body?.current || '').slice(0, 200), u.pass), 'Your current password is wrong', 401);
+  const next = String(req.body?.next || '').slice(0, 200);
+  const problem = passwordProblem(next, u.email, u.name);
+  need(!problem, problem);
+  u.pass = hashPassword(next);
+  const keep = crypto.createHash('sha256').update(/^Bearer ([a-f0-9]{64})$/.exec(req.get('authorization'))[1]).digest('hex');
+  for (const [k, s] of Object.entries(db.sessions)) if (s.userId === uid && k !== keep) delete db.sessions[k];
+  save();
+  return { ok: true };
+}));
+
+// Sign out on every device (e.g. a lost phone).
+fanRouter.post('/auth/logout-all', route((req) => {
+  const uid = authed(req);
+  for (const [k, s] of Object.entries(db.sessions)) if (s.userId === uid) delete db.sessions[k];
+  save();
+  return { ok: true };
 }));
 
 fanRouter.post('/auth/logout', route((req) => {
