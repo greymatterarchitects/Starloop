@@ -76,6 +76,16 @@ app.get('/api/health', async (req, res) => {
       } catch (e) { codes[e.name] = (codes[e.name] || 0) + 1; }
     }));
     out.pageviews = { codes, ms: Date.now() - t };
+    // Wikipedia profile API (photos, bios), 5 parallel batches of 20 like a list build does.
+    const t2 = Date.now(); const codes2 = {};
+    const ttl = ['Shah_Rukh_Khan', 'Salman_Khan', 'Aamir_Khan', 'Alia_Bhatt', 'Deepika_Padukone', 'Ranbir_Kapoor', 'Akshay_Kumar', 'Hrithik_Roshan', 'Katrina_Kaif', 'Priyanka_Chopra', 'Ranveer_Singh', 'Kareena_Kapoor', 'Ajay_Devgn', 'Vicky_Kaushal', 'Kriti_Sanon', 'Shraddha_Kapoor', 'Varun_Dhawan', 'Tiger_Shroff', 'Kartik_Aaryan', 'Janhvi_Kapoor'];
+    await Promise.all([0, 1, 2, 3, 4].map(async () => {
+      try {
+        const r = await fetch(`https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1&prop=pageimages|description|extracts|langlinks|pageprops&exintro=1&explaintext=1&exsentences=2&exlimit=max&lllimit=max&titles=${ttl.join('|')}`, { headers: { 'User-Agent': 'StarLoop/1.0 (local development app)', 'Api-User-Agent': 'StarLoop/1.0 (local development app)' }, signal: AbortSignal.timeout(15000) });
+        codes2[r.status] = (codes2[r.status] || 0) + 1;
+      } catch (e) { codes2[e.name] = (codes2[e.name] || 0) + 1; }
+    }));
+    out.wikiApi = { codes: codes2, ms: Date.now() - t2 };
   }
   res.json(out);
 });

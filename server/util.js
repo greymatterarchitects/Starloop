@@ -1,3 +1,4 @@
+import zlib from 'node:zlib';
 import { waitUntil } from '@vercel/functions';
 import { redis } from './storage.js';
 const UA = 'StarLoop/1.0 (local development app)';
@@ -30,6 +31,10 @@ const store = new Map();
 const inflight = new Map();
 const STALE = 7;
 const rkey = (k) => `starloop:c:${k}`;
+// Stored gzip-compressed: big lists (500 stars with bios) are several hundred KB as JSON, which Upstash
+// refused to store; compressed they are a fraction of that, and every server instance can share them.
+const pack = (hit) => ({ t: hit.t, z: zlib.gzipSync(JSON.stringify(hit.v)).toString('base64') });
+const unpack = (r) => (r && typeof r === 'object' && 't' in r ? ('z' in r ? { t: r.t, v: JSON.parse(zlib.gunzipSync(Buffer.from(r.z, 'base64'))) } : r) : null);
 
 function refresh(key, ttlMs, fn, fallback, opts = {}) {
   if (inflight.has(key)) return inflight.get(key);
@@ -39,7 +44,8 @@ function refresh(key, ttlMs, fn, fallback, opts = {}) {
       // opts.partial(): result is unfinished; mark it as expiring in a minute so it gets completed soon.
       const hit = { t: opts.partial?.(v) ? Date.now() - ttlMs + 20_000 : Date.now(), v };
       store.set(key, hit);
-      if (redis && !opts.local) redis.set(rkey(key), hit, { px: ttlMs * STALE }).catch(() => {});
+      // waitUntil: a Vercel function would otherwise stop before this save finishes.
+      if (redis && !opts.local) waitUntil(redis.set(rkey(key), pack(hit), { px: ttlMs * STALE }).catch((e) => console.warn('cache save failed', key.slice(0, 60), e.message)));
       return v;
     } catch (e) {
       if (fallback) return fallback.v;
@@ -59,8 +65,8 @@ export async function cached(key, ttlMs, fn, opts = {}) {
   if (hit && Date.now() - hit.t < ttlMs) return hit.v;
   if (!hit && redis && !opts.local) {
     try {
-      const r = await redis.get(rkey(key));
-      if (r && typeof r === 'object' && 't' in r) { hit = r; store.set(key, hit); }
+      const r = unpack(await redis.get(rkey(key)));
+      if (r) { hit = r; store.set(key, hit); }
     } catch { /* Redis down: fall through to a live fetch */ }
   }
   if (hit) {
