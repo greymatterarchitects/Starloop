@@ -5,7 +5,7 @@ import { useT } from '../i18n.js';
 
 const EARN_ROWS = [
   ['checkin', 'Daily check-in'], ['vote', 'Vote in Star vs Star'], ['comment', 'First comment on a post'],
-  ['post', 'Post in a fan club'], ['share', 'Share a card'], ['quiz', 'Perfect daily quiz'],
+  ['post', 'Post in a fan club'], ['share', 'Share a card'],
   ['streak', '7-day check-in streak'],
   ['referFirst', 'First friend you invite'], ['referNext', 'Every friend after that'],
 ];

@@ -1,7 +1,7 @@
 import { useCity } from '../location.js';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Brain, CalendarClock, Camera, Check, Clapperboard, MapPin, Megaphone, MessageCircle, Palette, PartyPopper, Plus, Share2, Star, Ticket, Trophy, Users, X } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Camera, Check, Clapperboard, MapPin, Megaphone, MessageCircle, Palette, PartyPopper, Plus, Share2, Star, Ticket, Trophy, Users, X } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
 import { fanGet, peekFan, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, ErrorNote, Skel, Verified } from '../components/ui.jsx';
@@ -37,7 +37,6 @@ export default function StarClub() {
   const news = useApi(s ? `/api/news?q=${enc(s.newsQuery)}&name=${enc(s.fullName)}&limit=24` : null);
   const [tab, setTab] = useState('all');
   const [composer, setComposer] = useState(false);
-  const [quiz, setQuiz] = useState(false);
   const [need, setNeed] = useState(null);
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
@@ -119,10 +118,6 @@ export default function StarClub() {
 
         <div className="club-tools">
           <ReleaseCard starId={id} star={s} fan={fan} act={act} onParty={() => nav(`/party/${enc(id)}`)} />
-          <button className="quiz-cta" onClick={() => setQuiz(true)}>
-            <span className="quiz-cta__icon"><Brain size={20} /></span>
-            <span><b>{t('Daily fan quiz')}</b><small>{t('5 questions · +2 pts each')}</small></span>
-          </button>
         </div>
         {s && <BirthdayWall star={s} fan={fan} act={act} />}
 
@@ -148,13 +143,13 @@ export default function StarClub() {
             <span>{t('You')}</span>
           </button>
           {(club?.topFans || []).map((f, i) => (
-            <Link key={f.user.id} to={`/fan/${f.user.id}`} className="topfan" title={`${f.points} pts · ${f.posts} posts · ${f.campaigns} campaigns · ${f.comments} comments · ${f.shares} shares · ${f.quiz} quiz answers`}>
+            <Link key={f.user.id} to={`/fan/${f.user.id}`} className="topfan" title={`${f.points} pts · ${f.posts} posts · ${f.campaigns} campaigns · ${f.comments} comments · ${f.shares} shares`}>
               <span className={`topfan__ring ${i < 3 ? `topfan__ring--${i + 1}` : ''}`}><Avatar src={f.user.avatar} name={f.user.name} size={50} /><em>{f.points}</em></span>
               <span>{f.user.name.split(' ')[0]}</span>
             </Link>
           ))}
           {club && [1, 2, 3].slice(club.topFans.length).map((n) => (
-            <button key={`open-${n}`} type="button" className="topfan topfan--open" onClick={openComposer} title={t('Post, comment, take the quiz or check in to claim this spot')}>
+            <button key={`open-${n}`} type="button" className="topfan topfan--open" onClick={openComposer} title={t('Post, comment or check in to claim this spot')}>
               <span className={`topfan__ring topfan__ring--${n}`}><span className="topfan__slot"><Plus size={16} strokeWidth={2.6} /></span></span>
               <span>{t('#{n} spot', { n })}</span>
             </button>
@@ -170,7 +165,6 @@ export default function StarClub() {
 
       {need && <AuthSheet fan={fan} onClose={() => setNeed(null)} onDone={async () => { const fn = need; setNeed(null); try { await fn(); await reload(); } catch (e) { setErr(e.message); } }} />}
       {composer && <Composer starId={id} meta={meta} onClose={() => setComposer(false)} onPosted={() => { setComposer(false); setTab('fans'); reload(); }} />}
-      {quiz && <QuizSheet starId={id} star={s} fan={fan} act={act} onClose={() => { setQuiz(false); reload(); }} />}
 
       <div className="club-feed">
         {tab === 'photos' && (
@@ -298,46 +292,6 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
     </div>
   );
 }
-
-/* ---------- Daily quiz ---------- */
-function QuizSheet({ starId, star, fan, act, onClose }) {
-  const [quiz] = useFanData(`/api/fans/club/${enc(starId)}/quiz`, [fan.id]);
-  const [answers, setAnswers] = useState([]);
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState('');
-  const submit = () => {
-    if (answers.filter((a) => a !== undefined).length < quiz.questions.length) return setError('Answer every question first');
-    act(async () => setResult(await fanPost(`/api/fans/club/${enc(starId)}/quiz`, { answers })));
-  };
-  const done = result || quiz?.done;
-  return (
-    <div className="sheet" onClick={onClose}>
-      <div className="sheet__panel sheet__panel--tall" onClick={(e) => e.stopPropagation()}>
-        <header><b><Brain size={16} /> {star?.name || ''} daily quiz</b><button onClick={onClose} aria-label="Close"><X size={20} /></button></header>
-        {!quiz && <Skel h={180} r={16} />}
-        {quiz && !quiz.questions.length && <p className="empty">Not enough facts for a quiz about this star today.</p>}
-        {quiz?.done && !result && <p className="quiz-done">You scored {quiz.done.correct}/{quiz.done.total} today. A new quiz unlocks tomorrow.</p>}
-        {quiz && !quiz.done && quiz.questions.map((q, i) => (
-          <div key={i} className="quiz-q">
-            <p><b>{i + 1}.</b> {q.q}</p>
-            <div className="quiz-opts">
-              {q.options.map((o, j) => {
-                const r = result?.results[i];
-                const cls = r ? (j === r.correct ? 'is-right' : j === r.chosen ? 'is-wrong' : '') : answers[i] === j ? 'is-picked' : '';
-                return <button key={j} className={cls} disabled={!!result} onClick={() => { setError(''); setAnswers((a) => { const n = [...a]; n[i] = j; return n; }); }}>{o}</button>;
-              })}
-            </div>
-          </div>
-        ))}
-        {error && <p className="error-note">{error}</p>}
-        {result && <p className="quiz-done">You got {result.correct}/{result.total} right · +{result.points} fan points</p>}
-        <footer><span />{quiz && !done && quiz.questions.length > 0 ? <button className="club-btn club-btn--primary" onClick={submit}>Submit answers</button> : <button className="club-btn" onClick={onClose}>Close</button>}</footer>
-      </div>
-    </div>
-  );
-}
-
-
 
 function Composer({ starId, meta, onClose, onPosted }) {
   const [text, setText] = useState('');

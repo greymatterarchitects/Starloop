@@ -40,7 +40,7 @@ export default function Profile() {
           </>
         ) : (
           <>
-            <span>Sign in to join clubs, post, take quizzes, earn badges and get alerts.</span>
+            <span>Sign in to join clubs, post, earn Stars and badges and get alerts.</span>
             <button className="club-btn club-btn--primary" onClick={() => setAuth(true)}>{t('Sign up / Log in')}</button>
           </>
         )}

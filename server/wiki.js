@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { INDUSTRIES, INDUSTRY_IDS } from './industries.js';
 import { cached, chunk, clamp, expire, getJson, limiter } from './util.js';
 import { waitUntil } from '@vercel/functions';
@@ -145,10 +146,23 @@ export async function roster(id) {
   return list;
 }
 
+// Profiles saved by scripts/build-profiles.mjs (Wikipedia refuses most requests from cloud servers like
+// Vercel, so the live site reads this file and only looks up stars that are not in it yet).
+const STATIC_PROFILES = (() => { try { return JSON.parse(fs.readFileSync(new URL('./profiles.json', import.meta.url), 'utf8')); } catch { return {}; } })();
+
 export async function industryProfiles(id, titles) {
   const ind = INDUSTRIES[id];
-  const sig = crypto.createHash('sha1').update(titles.join('|')).digest('hex').slice(0, 16);
-  return cached(`profiles:${id}:${sig}`, 12 * H, () => wikiProfiles(titles, ind.lang, Date.now() + 25_000), { partial: (v) => v?.__skipped > 0 });
+  const out = {};
+  const missing = [];
+  for (const t of titles) {
+    const p = STATIC_PROFILES[`${ind.lang}|${t}`];
+    if (p) out[t] = p; else if (p === undefined) missing.push(t);
+  }
+  if (!missing.length) return out;
+  // New names (e.g. stars trending on Wikipedia right now): a short live lookup that may fail without harm.
+  const sig = crypto.createHash('sha1').update(missing.join('|')).digest('hex').slice(0, 16);
+  const live = await cached(`profiles2:${id}:${sig}`, 12 * H, () => wikiProfiles(missing, ind.lang, Date.now() + 8_000), { partial: (v) => v?.__skipped > 0 }).catch(() => ({}));
+  return { ...live, ...out };
 }
 
 /** Ranked stars for an industry. scope: 'india' (regional-language Wikipedia readers) | 'global' (English Wikipedia). */
@@ -161,7 +175,7 @@ const byDeadline = (p, until) => Promise.race([p, new Promise((r) => setTimeout(
 
 export async function industryStars(id, scope = 'global') {
   let partial = false;
-  const key = `stars:v4:${id}:${scope}:${INDUSTRIES[id].roster.length}`;
+  const key = `stars:v5:${id}:${scope}:${INDUSTRIES[id].roster.length}`;
   return cached(key, 2 * H, async (previous) => {
     const before = new Map((Array.isArray(previous) ? previous : []).map((r) => [r.id, r]));
     const ind = INDUSTRIES[id];

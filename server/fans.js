@@ -1,5 +1,5 @@
 // Fan accounts (email + password), celebrity clubs, posts & goal campaigns, comments, shares,
-// release check-ins, daily quizzes, badges and notifications. Persisted to server/.data/db.json.
+// release check-ins, badges and notifications. Persisted to server/.data/db.json.
 import { within } from './util.js';
 import express from 'express';
 import fs from 'node:fs';
@@ -10,7 +10,7 @@ import { DATA_DIR } from './paths.js';
 import { redis, storageKind } from './storage.js';
 import { findStar, industryStars, allStars } from './wiki.js';
 import { news } from './news.js';
-import { birthdays, dailyQuiz, daysToBirthday, nextRelease, starFacts } from './facts.js';
+import { birthdays, daysToBirthday, nextRelease, starFacts } from './facts.js';
 
 const DIR = DATA_DIR;
 const FILE = path.join(DIR, 'db.json');
@@ -143,7 +143,6 @@ function fanScores(star) {
   for (const c of Object.values(db.checkins).filter((x) => x.starId === star)) {
     Object.entries(c.fans).forEach(([uid, f]) => add(uid, f.status));
   }
-  Object.entries(db.quiz[star] || {}).forEach(([uid, days]) => Object.values(days).forEach((d) => add(uid, 'quiz', d.correct)));
   Object.values(db.campaigns || {}).filter((c) => c.starId === star).forEach((c) => Object.keys(c.entries).forEach((uid) => add(uid, 'wish')));
   Object.keys(db.cityVotes?.[star] || {}).forEach((uid) => add(uid, 'city'));
   return [...scores].map(([uid, s]) => ({ user: publicUser(db.users[uid]), ...s })).sort((a, b) => b.points - a.points);
@@ -178,7 +177,6 @@ function rankAlerts(star, starName) {
 function badgesFor(uid) {
   const myPosts = db.posts.filter((p) => p.userId === uid);
   const comments = db.posts.reduce((n, p) => n + p.comments.filter((c) => c.userId === uid).length, 0);
-  const perfect = Object.values(db.quiz).reduce((n, byUser) => n + Object.values(byUser[uid] || {}).filter((d) => d.correct === d.total && d.total > 0).length, 0);
   const goingEarly = Object.values(db.checkins).some((c) => c.fans[uid]?.status === 'going' || (c.fans[uid]?.status === 'watched' && c.date && c.fans[uid].at.slice(0, 10) <= c.date));
   const ledCampaign = myPosts.some((p) => p.kind === 'campaign' && p.goal && (p.backers || []).length >= p.goal);
   const topFan = Object.keys(db.clubs).some((star) => fanScores(star)[0]?.user?.id === uid);
@@ -186,7 +184,6 @@ function badgesFor(uid) {
   if (myPosts.length) list.push({ id: 'first-post', label: 'First Post', icon: 'pen' });
   if (goingEarly) list.push({ id: 'day-1', label: 'Day-1 Fan', icon: 'ticket' });
   if (ledCampaign) list.push({ id: 'campaign-leader', label: 'Campaign Leader', icon: 'megaphone' });
-  if (perfect >= 3) list.push({ id: 'quiz-master', label: 'Quiz Master', icon: 'brain' });
   if (comments >= 10) list.push({ id: 'voice', label: 'Voice of the Club', icon: 'message' });
   if (topFan) list.push({ id: 'top-fan', label: 'Top Fan', icon: 'crown' });
   if (Object.values(db.campaigns).some((c) => c.kind === 'birthday' && c.entries[uid] && Object.keys(c.entries).length >= c.goal)) list.push({ id: 'birthday-squad', label: 'Birthday Squad', icon: 'cake' });
@@ -462,32 +459,6 @@ fanRouter.post('/club/:starId/release/:filmQid', route(async (req) => {
   rankAlerts(starId, star.name);
   save();
   return { ok: true };
-}));
-
-// ----- daily quiz (answers graded on the server) -----
-fanRouter.get('/club/:starId/quiz', route(async (req) => {
-  const star = await findStar(starKey(req.params.starId));
-  need(star, 'Unknown star', 404);
-  const quiz = await dailyQuiz(star);
-  const done = req.uid ? db.quiz[star.id]?.[req.uid]?.[quiz.day] || null : null;
-  return { day: quiz.day, questions: quiz.questions.map(({ q, options }) => ({ q, options })), done };
-}));
-
-fanRouter.post('/club/:starId/quiz', route(async (req) => {
-  const uid = authed(req);
-  const star = await findStar(starKey(req.params.starId));
-  need(star, 'Unknown star', 404);
-  const quiz = await dailyQuiz(star);
-  const byUser = ((db.quiz[star.id] ||= {})[uid] ||= {});
-  need(!byUser[quiz.day], 'You already played today’s quiz — come back tomorrow');
-  const answers = Array.isArray(req.body?.answers) ? req.body.answers : [];
-  const results = quiz.questions.map((q, i) => ({ correct: q.answer, chosen: Number.isInteger(answers[i]) ? answers[i] : null }));
-  const correct = results.filter((r) => r.correct === r.chosen).length;
-  byUser[quiz.day] = { correct, total: quiz.questions.length, at: now() };
-  if (correct === quiz.questions.length) award(uid, 'quiz', `${star.id}:${quiz.day}`, star.name);
-  rankAlerts(star.id, star.name);
-  save();
-  return { correct, total: quiz.questions.length, results, points: correct * POINTS.quiz };
 }));
 
 // ----- notifications (stored + live news for followed stars) -----
