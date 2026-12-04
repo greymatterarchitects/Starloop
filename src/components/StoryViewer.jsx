@@ -1,3 +1,4 @@
+import { sized } from '../img.js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { ExternalLink, X } from 'lucide-react';
 import { markSeen, timeAgo, useApi, useLocal } from '../api.js';
@@ -74,7 +75,7 @@ function StoryViewer({ star, onClose }) {
   return (
     <div className="story" role="dialog" aria-label={`${star.name} stories`}>
       <div className="story__frame">
-        {bg && <img className="story__bg" src={bg} alt="" referrerPolicy="no-referrer" />}
+        {bg && <img className="story__bg" src={sized(bg, 420)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = bg; } }} alt="" referrerPolicy="no-referrer" />}
         <div className="story__shade" />
         <div className="story__bars">
           {(items.length ? items : [0]).map((_, k) => (

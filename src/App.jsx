@@ -1,17 +1,19 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import Home from './pages/Home.jsx';
-import Discover from './pages/Discover.jsx';
-import { ClubDetail } from './pages/Clubs.jsx';
-import { ChatRoom } from './pages/Chat.jsx';
-import Messages, { MessageThread } from './pages/Messages.jsx';
-import { NewPost, PostPage } from './pages/PostPages.jsx';
-import Profile from './pages/Profile.jsx';
-import TrendingAll from './pages/TrendingAll.jsx';
+const Discover = lazy(() => import('./pages/Discover.jsx'));
+const ClubDetail = lazy(() => import('./pages/Clubs.jsx').then((m) => ({ default: m.ClubDetail })));
+const ChatRoom = lazy(() => import('./pages/Chat.jsx').then((m) => ({ default: m.ChatRoom })));
+const Messages = lazy(() => import('./pages/Messages.jsx'));
+const MessageThread = lazy(() => import('./pages/Messages.jsx').then((m) => ({ default: m.MessageThread })));
+const NewPost = lazy(() => import('./pages/PostPages.jsx').then((m) => ({ default: m.NewPost })));
+const PostPage = lazy(() => import('./pages/PostPages.jsx').then((m) => ({ default: m.PostPage })));
+const Profile = lazy(() => import('./pages/Profile.jsx'));
+const TrendingAll = lazy(() => import('./pages/TrendingAll.jsx'));
 import StarClub from './pages/StarClub.jsx';
-import FanProfile from './pages/FanProfile.jsx';
-import Party from './pages/Party.jsx';
-import Admin from './pages/Admin.jsx';
+const FanProfile = lazy(() => import('./pages/FanProfile.jsx'));
+const Party = lazy(() => import('./pages/Party.jsx'));
+const Admin = lazy(() => import('./pages/Admin.jsx'));
 import { StoryProvider } from './components/StoryViewer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
@@ -23,6 +25,7 @@ export default function App() {
       <div className="stage">
         <div className="app">
           <ErrorBoundary key={pathname}>
+          <Suspense fallback={<div className="page" />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/discover" element={<Navigate to="/clubs" replace />} />
@@ -43,6 +46,7 @@ export default function App() {
             <Route path="/admin" element={<Admin />} />
             <Route path="*" element={<Home />} />
           </Routes>
+          </Suspense>
           </ErrorBoundary>
         </div>
       </div>

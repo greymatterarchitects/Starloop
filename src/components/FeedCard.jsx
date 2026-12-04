@@ -1,3 +1,4 @@
+import { sized } from '../img.js';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Forward, Heart, Megaphone, MessageCircle, Palette, Send, Sparkles, ThumbsUp } from 'lucide-react';
@@ -53,7 +54,7 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
     <article className="apost">
       <Reason text={item.reason} />
       <a className="apost__media" href={item.url} target="_blank" rel="noreferrer">
-        <img src={img} alt="" loading="lazy" referrerPolicy="no-referrer" />
+        <img src={sized(img, 420)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = img; } }} alt="" loading="lazy" referrerPolicy="no-referrer" />
         <span className="apost__shade" />
         <button className="apost__author" onClick={(e) => { e.preventDefault(); nav(`/star/${enc(s.id)}`); }}>
           <Avatar src={s.image} name={s.name} size={26} />

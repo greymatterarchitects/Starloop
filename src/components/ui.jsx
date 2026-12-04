@@ -1,3 +1,4 @@
+import { sized } from '../img.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Bell, House, UsersRound, MessageSquareMore, Plus, Star, User } from 'lucide-react';
@@ -17,7 +18,7 @@ export function Avatar({ src, name = '', size = 48, className = '', style }) {
   return (
     <span className={`avatar ${className}`} style={{ width: size, height: size, ...style }}>
       {src && !broken ? (
-        <img src={src} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        <img src={sized(src, size)} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={(e) => { if (e.currentTarget.dataset.fb !== '1' && sized(src, size) !== src) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = src; } else setBroken(true); }} />
       ) : (
         <span className="avatar__initials" style={{ fontSize: size * 0.36 }}>{initials || <User size={size * 0.5} />}</span>
       )}

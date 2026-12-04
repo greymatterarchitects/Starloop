@@ -1,3 +1,4 @@
+import { sized } from '../img.js';
 import { useCity } from '../location.js';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -172,7 +173,7 @@ export default function StarClub() {
             {photos.length === 0 && <p className="empty">No photos yet.</p>}
             {photos.map((p, i) => (
               <a key={p.key} className={`photo-grid__cell ${i % 5 === 0 ? 'is-big' : ''}`} href={p.href || p.src} target="_blank" rel="noreferrer">
-                <img src={p.src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                <img src={sized(p.src, 165)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = p.src; } }} alt="" loading="lazy" referrerPolicy="no-referrer" />
                 {p.by && <em className="glass-chip photo-grid__by">{p.by}</em>}
               </a>
             ))}
@@ -227,7 +228,7 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
   if (!film) return <div className="release release--none"><CalendarClock size={18} /><span>{t('No upcoming release announced yet')}</span></div>;
   return (
     <div className="release">
-      <div className="release__poster">{film.poster ? <img src={film.poster} alt={film.title} referrerPolicy="no-referrer" /> : <Clapperboard size={26} />}</div>
+      <div className="release__poster">{film.poster ? <img src={sized(film.poster, 90)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = film.poster; } }} alt={film.title} referrerPolicy="no-referrer" /> : <Clapperboard size={26} />}</div>
       <div className="release__body">
         <small className="release__kicker">{released ? t('Now in cinemas') : film.date ? t('Next release') : t('Announced')}</small>
         <b>{film.title}</b>

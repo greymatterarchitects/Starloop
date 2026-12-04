@@ -1,3 +1,4 @@
+import { sized } from '../img.js';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
@@ -36,7 +37,7 @@ export default function TrendTiles({ stars }) {
           const f = fans[s.id];
           return (
             <Link key={s.id} to={`/star/${enc(s.id)}`} className="ttile">
-              <img src={photos[s.id]?.url || s.portrait || s.image} alt={s.name} title={photos[s.id] ? `Photo: ${photos[s.id].credit}${photos[s.id].license ? ` · ${photos[s.id].license}` : ''} · Wikimedia Commons` : undefined} loading={i < 3 ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />
+              <img src={sized(photos[s.id]?.url || s.portrait || s.image, 125)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = photos[s.id]?.url || s.portrait || s.image; } }} alt={s.name} title={photos[s.id] ? `Photo: ${photos[s.id].credit}${photos[s.id].license ? ` · ${photos[s.id].license}` : ''} · Wikimedia Commons` : undefined} loading={i < 3 ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />
               <span className="ttile__shade" />
               <em className="ttile__tag">#{i + 1}</em>
               <b className="ttile__name">{s.name}</b>

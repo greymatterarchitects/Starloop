@@ -1,3 +1,4 @@
+import { sized } from '../img.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BarChart3, Lock, PartyPopper, Plus, Send, Users, X } from 'lucide-react';
@@ -64,7 +65,7 @@ export default function Party() {
           <b>{film?.title || <Skel w={120} h={16} />}</b>
           {info && <span>{info.star.name} · <Users size={11} /> {online} here</span>}
         </div>
-        {film?.poster ? <img className="party-head__poster" src={film.poster} alt="" referrerPolicy="no-referrer" /> : <span />}
+        {film?.poster ? <img className="party-head__poster" src={sized(film.poster, 120)} alt="" referrerPolicy="no-referrer" /> : <span />}
       </header>
 
       {info && !info.open && (

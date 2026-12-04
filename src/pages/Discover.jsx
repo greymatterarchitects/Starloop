@@ -1,3 +1,4 @@
+import { sized } from '../img.js';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronRight, Flame, Play, Search, Sparkles, TrendingUp } from 'lucide-react';
@@ -62,7 +63,7 @@ export default function Discover() {
         {(clubs.data || [null, null, null, null]).map((c, i) =>
           c ? (
             <button key={c.key} className="hot__card" onClick={() => nav(`/clubs/${c.key}?industry=${industry}`)}>
-              {c.cover && <img src={c.cover} alt="" referrerPolicy="no-referrer" loading="lazy" />}
+              {c.cover && <img src={sized(c.cover, 250)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = c.cover; } }} alt="" referrerPolicy="no-referrer" loading="lazy" />}
               <span className="hot__shade" />
               {c.count > 0 && <em className="live-badge"><i />{c.count}</em>}
               <b>{c.title}</b>
@@ -80,7 +81,7 @@ export default function Discover() {
         {(forYou || [null, null, null]).slice(0, 14).map((p, i) =>
           p ? (
             <a key={p.url} className="fy" href={p.url} target="_blank" rel="noreferrer">
-              <img src={p.image || p.star.image} alt="" loading="lazy" referrerPolicy="no-referrer" />
+              <img src={sized(p.image || p.star.image, 250)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = p.image || p.star.image; } }} alt="" loading="lazy" referrerPolicy="no-referrer" />
               <span className="fy__shade" />
               <em className="glass-chip fy__time">{timeAgo(p.publishedAt).replace(' ago', '')}</em>
               <span className="fy__meta glass-label">
@@ -122,11 +123,11 @@ function Spotlight({ stars, onExplore }) {
   const s = stars[i];
   return (
     <div className="spot-wrap">
-      {prev && <img className="spot-peek spot-peek--l" src={prev.image} alt="" referrerPolicy="no-referrer" />}
-      {next && <img className="spot-peek spot-peek--r" src={next.image} alt="" referrerPolicy="no-referrer" />}
+      {prev && <img className="spot-peek spot-peek--l" src={sized(prev.image, 120)} alt="" referrerPolicy="no-referrer" />}
+      {next && <img className="spot-peek spot-peek--r" src={sized(next.image, 120)} alt="" referrerPolicy="no-referrer" />}
       <section className="spot">
         {stars.map((st, k) => (
-          <img key={st.id} className={`spot__img ${k === i ? 'is-on' : ''}`} src={st.image} alt={st.name} referrerPolicy="no-referrer" />
+          <img key={st.id} className={`spot__img ${k === i ? 'is-on' : ''}`} src={sized(st.image, 420)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = st.image; } }} alt={st.name} referrerPolicy="no-referrer" />
         ))}
         <div className="spot__bokeh" />
         <div className="spot__text">
