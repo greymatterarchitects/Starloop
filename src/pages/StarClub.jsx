@@ -36,7 +36,7 @@ export default function StarClub() {
   const s = star.data;
   const [club, reload] = useFanData(`/api/fans/club/${enc(id)}`, [fan.id]);
   useEffect(() => { const t = setInterval(reload, 20000); return () => clearInterval(t); }, [reload]);
-  const news = useApi(s ? `/api/news?q=${enc(s.newsQuery)}&name=${enc(s.fullName)}&limit=24` : null);
+  const news = useApi(s ? `/api/news?q=${enc(s.newsQuery)}&name=${enc(s.fullName)}&alias=${enc(s.name)}&limit=24` : null);
   const [tab, setTab] = useState('all');
   const [composer, setComposer] = useState(false);
   const [need, setNeed] = useState(null);

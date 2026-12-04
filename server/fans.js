@@ -752,7 +752,7 @@ fanRouter.get('/feed', route(async (req) => {
   }
   const pickStar = (s) => ({ id: s.id, name: s.name, fullName: s.fullName, image: s.image, industry: s.industry, role: s.role });
   const newsItems = (await Promise.all(stars.map(async ({ s, reason }) => {
-    const items = await news(s.newsQuery, 12, s.fullName).catch(() => []);
+    const items = await news(s.newsQuery, 12, [s.fullName, s.name]).catch(() => []);
     return [...items.filter((n) => n.image), ...items.filter((n) => !n.image)].slice(0, personal ? 4 : 3)
       .map((n) => ({ type: 'news', key: n.url, at: n.publishedAt, ...n, star: pickStar(s), following: followSet.has(s.id), reason }));
   }))).flat();

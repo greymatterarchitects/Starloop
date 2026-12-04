@@ -2,7 +2,7 @@ import fs from 'node:fs';
 // Real facts about a star from Wikidata: filmography with release dates, birth date, birthplace.
 // Used for release countdowns and the daily fan quiz.
 import crypto from 'node:crypto';
-import { cached, limiter } from './util.js';
+import { cached, getJson, limiter } from './util.js';
 import { wikiProfiles, movies } from './wiki.js';
 
 const H = 3600_000;
@@ -55,7 +55,7 @@ export async function starFacts(star) {
 
 /** Next upcoming film (or the latest release within 60 days), with poster. */
 export async function nextRelease(star) {
-  return cached(`release:${star.id}:${new Date().toISOString().slice(0, 10)}`, 6 * H, () => findRelease(star));
+  return cached(`release2:${star.id}:${new Date().toISOString().slice(0, 10)}`, 6 * H, () => findRelease(star));
 }
 
 async function findRelease(star) {
@@ -64,15 +64,21 @@ async function findRelease(star) {
   const recent = new Date(Date.now() - 60 * 86400_000).toISOString().slice(0, 10);
   const dated = films.filter((f) => f.date && f.date.length === 10 && !f.date.endsWith('-01-01'));
   const upcoming = dated.filter((f) => f.date >= today).sort((a, b) => a.date.localeCompare(b.date));
-  // Films with no date only count if Wikipedia itself calls them upcoming.
-  const undated = films.filter((f) => !f.date && f.wikiTitle).slice(0, 15);
-  const prof = await wikiProfiles([...new Set([...upcoming, ...undated].map((f) => f.wikiTitle).filter(Boolean))]).catch(() => ({}));
+  // Films with no date count if Wikipedia itself calls them upcoming. Descriptions come from Wikipedia's
+  // page-summary service (the query API refuses cloud servers like Vercel).
+  const undated = films.filter((f) => !f.date && f.wikiTitle).slice(0, 8);
+  const prof = await filmSummaries([...new Set([...upcoming.slice(0, 2), ...undated].map((f) => f.wikiTitle).filter(Boolean))]);
   const isFilmPage = (f) => { const d = prof[f.wikiTitle]?.description || ''; return /film/i.test(d) && !/born|filmmaker|actor|actress/i.test(d); };
-  const announced = undated.filter((f) => isFilmPage(f) && /upcoming|unreleased|forthcoming/i.test(`${prof[f.wikiTitle].description} ${prof[f.wikiTitle].extract}`));
-  const pick = upcoming[0] || announced[0] || dated.filter((f) => f.date >= recent).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const announced = undated.filter((f) => /(upcoming[ _]film)/i.test(f.wikiTitle) // e.g. "Spirit (upcoming film)": article not written yet
+    || (isFilmPage(f) && /upcoming|unreleased|forthcoming/i.test(`${prof[f.wikiTitle].description} ${prof[f.wikiTitle].extract}`)));
+  // Announced projects that have no Wikipedia article yet (e.g. "AA22"): the newest Wikidata entry among them.
+  // Entries created since ~2023 (id above Q120,000,000) only, so long-shelved projects don't show up.
+  const qnum = (f) => Number(String(f.qid || '').replace(/\D/g, '')) || 0;
+  const project = films.filter((f) => !f.date && !f.wikiTitle && qnum(f) > 120_000_000).sort((a, b) => qnum(b) - qnum(a))[0];
+  const pick = upcoming[0] || announced[0] || project || dated.filter((f) => f.date >= recent).sort((a, b) => b.date.localeCompare(a.date))[0];
   if (!pick) return null;
   let p = pick.wikiTitle ? prof[pick.wikiTitle] : null;
-  if (pick.wikiTitle && !p) p = (await wikiProfiles([pick.wikiTitle]).catch(() => ({})))[pick.wikiTitle];
+  if (pick.wikiTitle && !p) p = (await filmSummaries([pick.wikiTitle]))[pick.wikiTitle];
   const ok = p && isFilmPage({ wikiTitle: pick.wikiTitle }) ;
   return { ...pick, poster: ok ? p.image || null : null, description: ok ? p.description : '', upcoming: !pick.date || pick.date >= today };
 }
@@ -176,5 +182,18 @@ export async function socialFollowers(stars) {
     const o = { instagram: 0, x: 0, ...(s.qid ? byQid[s.qid] : null), ...(OVERRIDES[s.id] || {}) };
     if (o.instagram || o.x) out[s.id] = { ...o, total: o.instagram + o.x };
   }
+  return out;
+}
+
+/** Film page descriptions + posters from Wikipedia's page-summary service, cached a day per title. */
+async function filmSummaries(titles) {
+  const out = {};
+  await Promise.all(titles.slice(0, 10).map(async (t) => {
+    const s = await cached(`filmsum:${t}`, 24 * H, async () => {
+      const j = await getJson(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(t)}`);
+      return { title: j.title, description: j.description || '', extract: j.extract || '', image: j.thumbnail?.source || j.originalimage?.source || null };
+    }).catch(() => null);
+    if (s) out[t] = s;
+  }));
   return out;
 }

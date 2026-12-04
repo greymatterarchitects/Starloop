@@ -178,7 +178,7 @@ const byDeadline = (p, until) => Promise.race([p, new Promise((r) => setTimeout(
 
 export async function industryStars(id, scope = 'global') {
   let partial = false;
-  const key = `stars:v5:${id}:${scope}:${INDUSTRIES[id].roster.length}`;
+  const key = `stars:v6:${id}:${scope}:${INDUSTRIES[id].roster.length}`;
   return cached(key, 2 * H, async (previous) => {
     const before = new Map((Array.isArray(previous) ? previous : []).map((r) => [r.id, r]));
     const ind = INDUSTRIES[id];
@@ -239,6 +239,17 @@ export async function industryStars(id, scope = 'global') {
 
     // A rebuild that lost most stars (e.g. Wikipedia refusing requests) keeps the previous list instead.
     if (before.size && ready.length < before.size * 0.8) { partial = true; return previous; }
+    // Ranking: this week's readership (40%), its growth (10%) and fame (50%) = Instagram + X followers
+    // (150M+ = top). Growth alone used to put one-week spikes above the industry's biggest stars.
+    // Stars with no follower data get a slightly lower stand-in based on their readership.
+    const { socialFollowers } = await import('./facts.js'); // loaded here: facts.js imports this file
+    const social = await Promise.race([socialFollowers(ready).catch(() => ({})), new Promise((r) => setTimeout(() => r({}), 6000))]);
+    for (const r of ready) {
+      const f = social[r.id]?.total || 0;
+      r.fame = f ? clamp(Math.round((100 * Math.log10(f)) / Math.log10(150e6)), 1, 99) : Math.round((r.trend || 0) * 0.8);
+      r.followers = f || null;
+      r.score = r.viewsAt ? Number((Math.round((r.trend || 0) * 0.4 + (r.engagement || 0) * 0.1 + r.fame * 0.5) / 10).toFixed(1)) : 0;
+    }
     return ready.sort((a, b) => b.score - a.score || b.weeklyViews - a.weeklyViews).map((r, i) => ({ ...r, rank: i + 1 }));
   }, { partial: () => partial });
 }

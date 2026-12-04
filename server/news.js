@@ -66,12 +66,30 @@ export async function news(query, limit = 12, person = null) {
       .filter((n) => n.title && !seen.has(n.title.toLowerCase()) && seen.add(n.title.toLowerCase()))
       .sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
   });
-  if (!person) return items.slice(0, limit);
-  // For a person: blend in articles from the direct publisher feeds that name them.
-  const direct = await outletMatches(person).catch(() => []);
+  const good = items.filter(realHeadline);
+  if (!person) return good.slice(0, limit);
+  // For a person (one name or several, e.g. ['Duniya Vijay', 'Vijay Kumar']): keep only stories that
+  // actually name them, so a search for "Duniya Vijay" doesn't bring in news about other Vijays.
+  const names = (Array.isArray(person) ? person : [person]).filter(Boolean);
+  const direct = await outletMatches(names[0]).catch(() => []);
   const seen = new Set();
-  return [...items, ...direct]
+  return [...good, ...direct.filter(realHeadline)]
+    .filter((n) => mentions(n, names))
     .filter((n) => !seen.has(n.title.toLowerCase()) && seen.add(n.title.toLowerCase()))
     .sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''))
     .slice(0, limit);
+}
+
+// Words of a name that must all appear (ignores initials, "Jr", "Sr" and dots), e.g. "Jr. NTR" -> ["ntr"].
+const nameWords = (name) => String(name).toLowerCase().replace(/\([^)]*\)/g, ' ').split(/[^a-z0-9ऀ-෿]+/)
+  .filter((w) => w.length > 1 && !['jr', 'sr'].includes(w));
+function mentions(item, names) {
+  const text = ` ${item.title} ${item.summary || ''} `.toLowerCase().replace(/[^a-z0-9ऀ-෿]+/g, ' ');
+  // every word of the name, also as a possessive ("Prabhas's" becomes "prabhas s")
+  return names.some((n) => { const w = nameWords(n); return w.length > 0 && w.every((x) => text.includes(` ${x} `)); });
+}
+// Drops "headlines" that are really a web-address slug or a single word, like "puri-jagannadh".
+function realHeadline(n) {
+  const t = String(n.title || '').replace(/^["'\s]+|["'\s]+$/g, '');
+  return t.length >= 16 && /\s/.test(t) && !/^[\w-]+$/.test(t);
 }

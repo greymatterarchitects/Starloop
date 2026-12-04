@@ -61,7 +61,7 @@ app.get('/api/health', async (req, res) => {
   }
   if (req.query.sizes === '1' && redis) {
     // How big the stored items are (Upstash refuses items over its request limit, so oversized ones silently never save).
-    const keys = ['starloop:db', ...INDUSTRY_IDS.map((id) => `starloop:c:stars:v5:${id}:global:${INDUSTRIES[id].roster.length}`), 'starloop:c:outlets'];
+    const keys = ['starloop:db', ...INDUSTRY_IDS.map((id) => `starloop:c:stars:v6:${id}:global:${INDUSTRIES[id].roster.length}`), 'starloop:c:outlets'];
     out.sizes = {};
     for (const k of keys) { try { out.sizes[k] = await redis.strlen(k); } catch (e) { out.sizes[k] = e.message.slice(0, 60); } }
   }
@@ -177,7 +177,7 @@ app.get('/api/sources', wrap(async () => {
 app.get('/api/news', wrap(async (req) => {
   const q = String(req.query.q || '').slice(0, 120);
   if (!q) return [];
-  return uniqueNews(await news(q, Math.min(Number(req.query.limit) || 12, 30), String(req.query.name || '').slice(0, 80) || null));
+  return uniqueNews(await news(q, Math.min(Number(req.query.limit) || 12, 30), [String(req.query.name || '').slice(0, 80), String(req.query.alias || '').slice(0, 80)].filter(Boolean)));
 }));
 
 // The same story often arrives twice (same link, or the same headline from two outlets): keep the first.
@@ -197,7 +197,7 @@ function uniqueNews(items) {
 app.get('/api/feed', wrap(async (req) => {
   const stars = (await starsFor(req.query.industry, 'global')).slice(0, Number(req.query.stars) || 6);
   const per = await Promise.all(stars.map(async (s) => {
-    const items = await news(s.newsQuery, 12, s.fullName);
+    const items = await news(s.newsQuery, 12, [s.fullName, s.name]);
     const best = [...items.filter((n) => n.image), ...items.filter((n) => !n.image)].slice(0, 3);
     return best.map((n) => ({ ...n, star: pickStar(s) }));
   }));

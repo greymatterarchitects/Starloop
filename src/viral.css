@@ -173,3 +173,12 @@ html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body {
 .reel__thumbs img, .reel__add { aspect-ratio: 3 / 4; }
 .sheet--auth { z-index: 1000; }
 .sheet { z-index: 1000; }
+/* Small phones (iPhone SE and similar, ≤360px): the logo, location pill and buttons don't all fit,
+   so the logo shrinks a little and the location pill becomes just its pin icon (the city shows on tap). */
+.topbar .logo-img, .topbar > a:first-child { flex: none; }
+@media (max-width: 360px) {
+  .logo-img { height: 28px; }
+  .loc-chip { padding: 7px; gap: 0; }
+  .loc-chip span { display: none; }
+  .topbar__mid { padding: 0 4px; }
+}
