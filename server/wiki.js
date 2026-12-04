@@ -117,14 +117,17 @@ function scoreFrom(series, ceiling) {
 const norm = (t) => t.replace(/ /g, '_').toLowerCase();
 
 /** Canonical Wikipedia page title → industry, for every curated headliner (so no star appears twice). */
+// Page title -> industry for everyone in every roster, from the saved profiles (no live Wikipedia call).
+let homeMap = null;
 async function curatedHome() {
-  // Cached as plain [title, industry] pairs (a Map would not survive the Redis cache), rebuilt here.
-  const pairs = await cached('curatedHome:v2', 24 * H, async () => {
-    const all = INDUSTRY_IDS.flatMap((id) => INDUSTRIES[id].stars.map((s) => [s[1], id]));
-    const prof = await wikiProfiles(all.map((x) => x[0]));
-    return all.filter(([t]) => prof[t]).map(([t, id]) => [prof[t].title, id]);
-  });
-  return new Map(Array.isArray(pairs) ? pairs : []);
+  if (!homeMap) {
+    homeMap = new Map();
+    for (const id of INDUSTRY_IDS) for (const [, t] of INDUSTRIES[id].roster) {
+      const p = STATIC_PROFILES[`${INDUSTRIES[id].lang}|${t}`];
+      if (p && !homeMap.has(p.title)) homeMap.set(p.title, id);
+    }
+  }
+  return homeMap;
 }
 
 /** Curated headliners + everyone Wikipedia readers are trending on right now for this industry. */

@@ -61,7 +61,7 @@ app.get('/api/health', async (req, res) => {
   }
   if (req.query.sizes === '1' && redis) {
     // How big the stored items are (Upstash refuses items over its request limit, so oversized ones silently never save).
-    const keys = ['starloop:db', 'starloop:c:stars:v4:tollywood:global:447', 'starloop:c:stars:v4:bollywood:global:500', 'starloop:c:outlets'];
+    const keys = ['starloop:db', ...INDUSTRY_IDS.map((id) => `starloop:c:stars:v5:${id}:global:${INDUSTRIES[id].roster.length}`), 'starloop:c:outlets'];
     out.sizes = {};
     for (const k of keys) { try { out.sizes[k] = await redis.strlen(k); } catch (e) { out.sizes[k] = e.message.slice(0, 60); } }
   }
