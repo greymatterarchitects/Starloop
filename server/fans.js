@@ -123,7 +123,8 @@ const DISPOSABLE = new Set(['mailinator.com', 'guerrillamail.com', 'guerrillamai
 
 function publicUser(u) {
   if (!u) return null;
-  return { id: u.id, name: u.name, handle: u.handle, bio: u.bio, avatar: u.avatar, createdAt: u.createdAt, tier: u.tier || null };
+  return { id: u.id, name: u.name, handle: u.handle, bio: u.bio, avatar: u.avatar, createdAt: u.createdAt, tier: u.tier || null,
+    frame: u.style?.frame || null, title: u.style?.title || null, superfan: !!u.superfan, creator: !!u.creator };
 }
 
 const pendingImages = [];
@@ -194,9 +195,27 @@ function fanScores(star) {
 }
 
 /** After any engagement, tell fans who climbed to a new best rank (top 10) in that club. */
+export function trackWeekly(star, all) {
+  db.prevPts ||= {}; db.weekly ||= {};
+  const first = !db.prevPts[star];
+  const prev = (db.prevPts[star] ||= {});
+  const wk = weekKey();
+  const w = (db.weekly[wk] ||= {});
+  const club = (w[star] ||= { total: 0, fans: {} });
+  for (const f of all) {
+    const id = f.user?.id; if (!id) continue;
+    const d = f.points - (prev[id] || 0);
+    if (!first && d > 0) { club.total += d; club.fans[id] = (club.fans[id] || 0) + d; }
+    prev[id] = f.points;
+  }
+  const keep = new Set([weekKey(), weekKey(-1), weekKey(-2), weekKey(-3)]);
+  Object.keys(db.weekly).forEach((k) => { if (!keep.has(k)) delete db.weekly[k]; });
+}
 function rankAlerts(star, starName) {
   const link = `/star/${encodeURIComponent(star)}?share=rank`; // opens the rank card ready to share
-  const top = fanScores(star).slice(0, 10);
+  const all = fanScores(star);
+  trackWeekly(star, all);
+  const top = all.slice(0, 10);
   db.curRank ||= {};
   top.forEach((f, i) => {
     const key = `${star}|${f.user.id}`;
@@ -253,6 +272,8 @@ function postView(p, viewer) {
 
 /* ---------- router ---------- */
 export const fanRouter = express.Router();
+/** Filled in by server/extras.js (levels, frames, pinned badges...). */
+export const hooks = { profile: () => ({}) };
 fanRouter.use(express.json({ limit: '5mb' }));
 fanRouter.use(async (req, res, next) => {
   try { await ensureFresh(); } catch (e) { return res.status(503).json({ error: `Storage unavailable: ${e.message}` }); }
@@ -439,6 +460,7 @@ fanRouter.get('/users/:id', route((req) => {
     ...publicUser(u),
     stats: { posts: posts.length, clubs: clubs.length, followers, following: (db.fanFollows[u.id] || []).length, points },
     badges: badgesFor(u.id),
+    ...hooks.profile(u.id, viewer),
     following: !!viewer && (db.fanFollows[viewer] || []).includes(u.id),
     clubs,
     posts: posts.map((p) => postView(p, viewer)),
@@ -497,14 +519,15 @@ fanRouter.post('/club/:starId/posts', route((req) => {
   const userId = authed(req), star = starKey(req.params.starId), { text, kind, image, goal, endsAt } = req.body || {};
   const t = clean(text, 1000);
   need(t || image, 'Write something or add a photo');
-  if (kind === 'art') need(image, 'Fan art needs a photo or image');
+  const CONTEST = ['art', 'meme', 'edit'];
+  if (CONTEST.includes(kind)) need(image, 'Contest entries need a photo or image');
   const isCampaign = kind === 'campaign';
   const g = isCampaign ? Math.round(Number(goal) || 0) : 0;
   if (isCampaign) need(g >= 2 && g <= 1000000, 'Set a goal between 2 and 1,000,000 fans');
   const end = isCampaign && endsAt ? new Date(endsAt) : null;
   if (end) need(!isNaN(end) && end > new Date(), 'End date must be in the future');
   const p = {
-    id: newId(), starId: star, ...starMeta(req.body), userId, kind: isCampaign ? 'campaign' : kind === 'art' ? 'art' : 'post', ...(kind === 'art' ? { artVotes: [] } : {}),
+    id: newId(), starId: star, ...starMeta(req.body), userId, kind: isCampaign ? 'campaign' : CONTEST.includes(kind) ? kind : 'post', ...(CONTEST.includes(kind) ? { artVotes: [] } : {}),
     text: t, image: saveImage(image), at: now(), likes: [], shares: {}, comments: [],
     ...(isCampaign ? { goal: g, endsAt: end ? end.toISOString() : null, backers: [userId] } : {}),
   };
@@ -572,6 +595,17 @@ fanRouter.get('/club/:starId/release', route(async (req) => {
   need(star, 'Unknown star', 404);
   const film = await within(nextRelease(star), 6000, null); // first lookup of a star with many films can be slow; it finishes in the background
   if (!film) return { film: null };
+  // New film announced: tell the star's followers and club members once.
+  db.lastFilm ||= {};
+  const prevFilm = db.lastFilm[star.id];
+  if (prevFilm !== film.qid) {
+    db.lastFilm[star.id] = film.qid;
+    if (prevFilm && film.upcoming) {
+      const fans = new Set([...(db.starFollows[star.id] || []).map((f) => f.id || f), ...(db.clubs[star.id]?.members || [])]);
+      fans.forEach((uid) => notify(uid, 'film', `${star.name} has a new film: ${film.title}${film.date ? ` (${film.date})` : ''}`, `/film/${film.qid}`));
+    }
+    save();
+  }
   const c = db.checkins[film.qid] || { fans: {} };
   const fans = Object.values(c.fans);
   const ratings = fans.filter((f) => f.rating).map((f) => f.rating);
@@ -587,8 +621,18 @@ fanRouter.get('/club/:starId/release', route(async (req) => {
     rating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10 : null,
     ratings: ratings.length,
     mine,
+    hype: hypeOf(star.id, fans),
   };
 }));
+
+/** 0–100 buzz for a release: fans going / FDFS, club posts this week and club size. */
+function hypeOf(starId, fans) {
+  const week = Date.now() - 7 * 864e5;
+  const posts = db.posts.filter((p) => p.starId === starId && new Date(p.at).getTime() > week).length;
+  const raw = fans.filter((f) => f.status === 'going').length * 3 + fans.filter((f) => f.fdfs).length * 5 + posts * 2 + (db.clubs[starId]?.members.length || 0) * 0.5;
+  const score = Math.round(100 * (1 - Math.exp(-raw / 60)));
+  return { score, label: score >= 85 ? 'Mass hysteria' : score >= 60 ? 'On fire' : score >= 30 ? 'Buzzing' : score > 0 ? 'Warming up' : 'Be the first' };
+}
 
 fanRouter.post('/club/:starId/release/:filmQid', route(async (req) => {
   const uid = authed(req), starId = starKey(req.params.starId), qid = clean(req.params.filmQid, 20);
@@ -600,6 +644,7 @@ fanRouter.post('/club/:starId/release/:filmQid', route(async (req) => {
   need(film && film.qid === qid, 'That film is not the current release for this star');
   if (status === 'watched') need(!film.date || film.date <= new Date().toISOString().slice(0, 10), 'You can rate it once it has released');
   const c = (db.checkins[qid] ||= { starId, title: film.title, date: film.date, fans: {} });
+  Object.assign(c, { starName: star.name, starImage: star.image, poster: film.poster || c.poster || null, description: film.description || c.description || '' });
   if (status === 'none') delete c.fans[uid];
   else {
     const r = status === 'watched' && rating ? Math.round(Number(rating)) : null;
@@ -608,7 +653,8 @@ fanRouter.post('/club/:starId/release/:filmQid', route(async (req) => {
     const today = new Date(Date.now() + IST).toISOString().slice(0, 10);
     const fdfs = !!film.date && ((status === 'going' && today <= film.date) || (status === 'watched' && today === film.date) || !!c.fans[uid]?.fdfs);
     const city = clean(String(req.body?.city || '').replace(/^Nears+/i, ''), 40) || c.fans[uid]?.city || null;
-    c.fans[uid] = { status, rating: r, at: now(), fdfs, city };
+    const review = status === 'watched' ? clean(req.body?.review, 280) || c.fans[uid]?.review || '' : '';
+    c.fans[uid] = { ...c.fans[uid], status, rating: r, at: now(), fdfs, city, review };
   }
   rankAlerts(starId, star.name);
   save();
@@ -626,7 +672,7 @@ fanRouter.get('/notifications', route(async (req) => {
     const name = meta.starName || starId.replace(/_/g, ' ').replace(/ \(.*\)$/, '');
     const items = await news(name, 3, name).catch(() => []);
     return items.filter((n) => n.publishedAt && n.publishedAt > new Date(Date.now() - 72 * 3600_000).toISOString())
-      .map((n) => ({ id: `news:${n.url}`, type: 'news', text: `${name}: ${n.title}`, link: n.url, external: true, image: meta.starImage, at: n.publishedAt, read: n.publishedAt <= since,
+      .map((n) => ({ id: `news:${n.url}`, type: /instagram|tweet|X post|posts? on X|social media|shares? (a )?(new )?(photo|video|pic|post)|selfie|reel/i.test(n.title) ? 'social' : 'news', text: `${name}: ${n.title}`, link: n.url, external: true, image: meta.starImage, at: n.publishedAt, read: n.publishedAt <= since,
         story: { url: n.url, title: n.title, summary: n.summary, image: n.image, source: n.source, publishedAt: n.publishedAt }, star: { id: starId, name, image: meta.starImage } }));
   }))).flat();
   const all = [...stored.map((n) => ({ ...n, actor: publicUser(db.users[n.actorId]) })), ...newsItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
@@ -657,30 +703,30 @@ const weekKey = (offset = 0) => new Date(weekStart(offset).getTime() + IST).toIS
 const todayIST = () => new Date(Date.now() + IST).toISOString().slice(0, 10);
 
 /* ---------- fan art ---------- */
-function weeklyArt(star, offset = 0) {
+export function weeklyArt(star, offset = 0, kind = 'art') {
   const from = weekStart(offset).toISOString(), to = weekStart(offset + 1).toISOString();
   return db.posts
-    .filter((p) => p.kind === 'art' && (!star || p.starId === star) && p.at >= from && p.at < to)
+    .filter((p) => p.kind === kind && (!star || p.starId === star) && p.at >= from && p.at < to)
     .sort((a, b) => (b.artVotes?.length || 0) - (a.artVotes?.length || 0) || a.at.localeCompare(b.at));
 }
 function isFeaturedArt(p) {
   const at = new Date(p.at).getTime();
   const offset = Math.round((weekStart(0, at).getTime() - weekStart(0).getTime()) / (7 * 86400_000));
   if (offset >= 0) return false; // only finished weeks award the badge
-  const top = weeklyArt(p.starId, offset).slice(0, 3);
+  const top = weeklyArt(p.starId, offset, p.kind).slice(0, 3);
   return top.some((x) => x.id === p.id) && (p.artVotes?.length || 0) >= 1;
 }
 
 fanRouter.post('/posts/:id/vote', route((req) => {
   const by = authed(req), p = findPost(req.params.id);
-  need(p.kind === 'art', 'Only fan art can be voted on');
+  need(['art', 'meme', 'edit'].includes(p.kind), 'Only contest entries can be voted on');
   p.artVotes ||= [];
   const i = p.artVotes.indexOf(by);
   if (i >= 0) p.artVotes.splice(i, 1);
   else {
     need(by !== p.userId, 'You cannot vote for your own art');
     p.artVotes.push(by);
-    notify(p.userId, 'like', `${db.users[by].name} voted for your fan art`, postLink(p), by);
+    notify(p.userId, 'like', `${db.users[by].name} voted for your ${p.kind === 'art' ? 'fan art' : p.kind === 'meme' ? 'meme' : 'fan edit'}`, postLink(p), by);
   }
   rankAlerts(p.starId, p.starName);
   save();
@@ -936,7 +982,8 @@ async function partyInfo(starId) {
   if (!film?.date) return { star, film, open: false };
   const today = todayIST();
   const closesOn = new Date(new Date(film.date).getTime() + 3 * 86400_000).toISOString().slice(0, 10);
-  const open = process.env.STARLOOP_PARTY_ALWAYS_OPEN === '1' || (today >= film.date && today < closesOn);
+  const eve = new Date(new Date(film.date).getTime() - 864e5).toISOString().slice(0, 10);
+  const open = process.env.STARLOOP_PARTY_ALWAYS_OPEN === '1' || (today >= eve && today < closesOn);
   return { star, film, open, closesOn };
 }
 const pollView = (poll, viewer) => poll && ({
@@ -1363,3 +1410,9 @@ export function fanBase(starId) {
   const members = (db.clubs[starId]?.members || []).length;
   return { followers, members };
 }
+
+/** Shared helpers for server/extras.js (fan levels, club wars, squads, digests...). */
+export const core = {
+  get db() { return db; }, save, notify, fanScores, publicUser, badgesFor, inviteStats, wallet, addStars, award, authed, route,
+  clean, starKey, need, newId, now, todayIST, weekKey, weekStart, IST, isAdmin, saveImage, limit, ipOf, findPost, postView, rankAlerts, hypeOf,
+};

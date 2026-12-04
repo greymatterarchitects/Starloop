@@ -9,6 +9,9 @@ import { AuthSheet } from './StarClub.jsx';
 import InviteCard from '../components/InviteCard.jsx';
 import StarsWallet from '../components/StarsWallet.jsx';
 import AccountSecurity from '../components/AccountSecurity.jsx';
+import FanHub from '../components/FanHub.jsx';
+import CreatorCard from '../components/CreatorCard.jsx';
+import InstallPrompt from '../components/InstallPrompt.jsx';
 import { LANGS, setLang, useT } from '../i18n.js';
 
 export default function Profile() {
@@ -46,6 +49,7 @@ export default function Profile() {
           </>
         )}
       </div>
+      <FanHub fan={fan} />
       <section className="lang-pick">
         <b>{t('Language')}</b>
         <div className="lang-pick__row">
@@ -56,6 +60,8 @@ export default function Profile() {
       </section>
       <StarsWallet fan={fan} />
       <InviteCard fan={fan} />
+      <CreatorCard fan={fan} />
+      <InstallPrompt compact />
       <AccountSecurity fan={fan} />
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
 

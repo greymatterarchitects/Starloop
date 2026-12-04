@@ -16,6 +16,10 @@ const Party = lazy(() => import('./pages/Party.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
 const NewsPage = lazy(() => import('./pages/NewsPage.jsx'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'));
+const Leaders = lazy(() => import('./pages/Leaders.jsx'));
+const Film = lazy(() => import('./pages/Film.jsx'));
+const Poster = lazy(() => import('./pages/Poster.jsx'));
+const LevelWatcher = lazy(() => import('./components/LevelWatcher.jsx'));
 import { StoryProvider } from './components/StoryViewer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
@@ -48,10 +52,14 @@ export default function App() {
             <Route path="/admin" element={<Admin />} />
             <Route path="/news/:id" element={<NewsPage />} />
             <Route path="/reset" element={<ResetPassword />} />
+            <Route path="/leaders" element={<Leaders />} />
+            <Route path="/film/:qid" element={<Film />} />
+            <Route path="/poster" element={<Poster />} />
             <Route path="*" element={<Home />} />
           </Routes>
           </Suspense>
           </ErrorBoundary>
+          <Suspense fallback={null}><LevelWatcher /></Suspense>
         </div>
       </div>
     </StoryProvider>

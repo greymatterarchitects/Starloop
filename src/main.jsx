@@ -11,6 +11,7 @@ import './messages.css';
 import './holo.css';
 import './viral.css';
 import './stickers.css';
+import './fanhub.css';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -19,3 +20,6 @@ createRoot(document.getElementById('root')).render(
     </BrowserRouter>
   </React.StrictMode>,
 );
+
+// Installable app (#88): register the service worker in production builds.
+if ('serviceWorker' in navigator && import.meta.env.PROD) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

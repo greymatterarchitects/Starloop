@@ -197,3 +197,18 @@ async function filmSummaries(titles) {
   }));
   return out;
 }
+
+/** Reported worldwide box office (Wikidata P2142) of the star's latest released film, if any. Cached 12h. */
+export async function boxOffice(star) {
+  if (!star?.qid) return null;
+  return cached(`boxoffice:${star.qid}`, 12 * H, async () => {
+    const rows = await sparql(`SELECT ?film ?filmLabel ?d ?amount ?unitLabel WHERE {
+      ?film wdt:P161 wd:${star.qid}; wdt:P31 wd:Q11424; wdt:P577 ?d; p:P2142 ?st. ?st psv:P2142 [ wikibase:quantityAmount ?amount; wikibase:quantityUnit ?unit ].
+      FILTER(?d <= NOW()) SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } ORDER BY DESC(?d) DESC(?amount) LIMIT 1`);
+    const r = rows[0];
+    if (!r) return null;
+    const unit = r.unitLabel?.value || '';
+    const cur = /rupee/i.test(unit) ? 'INR' : /dollar/i.test(unit) ? 'USD' : /euro/i.test(unit) ? 'EUR' : /pound/i.test(unit) ? 'GBP' : '';
+    return { qid: r.film.value.split('/').pop(), title: r.filmLabel?.value, date: r.d.value.slice(0, 10), amount: Number(r.amount.value), currency: cur };
+  });
+}

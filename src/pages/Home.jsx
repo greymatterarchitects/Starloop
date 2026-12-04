@@ -13,6 +13,8 @@ import BattleCard from '../components/BattleCard.jsx';
 import TrendTiles from '../components/TrendTiles.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import { fanGet, useFan } from '../fan.js';
+import DailyCard from '../components/DailyCard.jsx';
+import InstallPrompt from '../components/InstallPrompt.jsx';
 const ShareSheet = lazy(() => import('../components/ShareSheet.jsx'));
 
 export default function Home() {
@@ -60,6 +62,9 @@ export default function Home() {
       </div>
 
       <Chips items={chips} value={industry} onChange={setIndustry} />
+
+      <DailyCard industry={industry} />
+      <InstallPrompt />
 
       <TrendTiles stars={list.slice(0, 8)} />
 

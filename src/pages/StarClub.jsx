@@ -4,7 +4,7 @@ import { sized } from '../img.js';
 import { useCity } from '../location.js';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CalendarClock, Camera, Check, Clapperboard, MapPin, Megaphone, MessageCircle, Palette, PartyPopper, Plus, Share2, Star, Ticket, Trophy, Users, X } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarClock, Flame, IndianRupee, Camera, Check, Clapperboard, MapPin, Megaphone, MessageCircle, Palette, PartyPopper, Plus, Share2, Star, Ticket, Trophy, Users, X } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
 import { fanGet, peekFan, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, ErrorNote, Skel, Verified } from '../components/ui.jsx';
@@ -13,6 +13,7 @@ import FeedCard from '../components/FeedCard.jsx';
 import { shareLink } from '../share.js';
 import { t, useT } from '../i18n.js';
 import BirthdayWall from '../components/BirthdayWall.jsx';
+import ClubZone from '../components/ClubZone.jsx';
 const ShareSheet = lazy(() => import('../components/ShareSheet.jsx'));
 const ReelMaker = lazy(() => import('../components/ReelMaker.jsx'));
 
@@ -40,6 +41,7 @@ export default function StarClub() {
   const news = useApi(s ? `/api/news?q=${enc(s.newsQuery)}&name=${enc(s.fullName)}&alias=${enc(s.name)}&limit=24` : null);
   const [tab, setTab] = useState('all');
   const [composer, setComposer] = useState(false);
+  const [composerKind, setComposerKind] = useState('post');
   const [need, setNeed] = useState(null);
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
@@ -50,6 +52,8 @@ export default function StarClub() {
   useEffect(() => { if (params.get('share') === 'rank' && club?.myRank) { setSharing(true); params.delete('share'); setParams(params, { replace: true }); } }, [club?.myRank]);
 
   const meta = s ? { starName: s.name, starImage: s.image } : {};
+  // "Fight back" from an overtaken alert: open the composer straight away.
+  useEffect(() => { if (params.get('fight')) { params.delete('fight'); setParams(params, { replace: true }); setTimeout(() => { setComposerKind('post'); if (fan.registered) setComposer(true); }, 300); } }, []);
   const act = async (fn) => {
     setErr('');
     if (!fan.registered) return setNeed(() => fn);
@@ -57,7 +61,7 @@ export default function StarClub() {
   };
   const toggleFollow = () => act(() => fanPost(`/api/fans/club/${enc(id)}/follow`, meta));
   const toggleJoin = () => act(() => fanPost(`/api/fans/club/${enc(id)}/join`, meta));
-  const openComposer = () => act(async () => setComposer(true));
+  const openComposer = () => act(async () => { setComposerKind('post'); setComposer(true); });
 
   const rating = s ? Math.max(1, Math.min(5, Math.round(s.score / 2))) : 0;
   const handle = s ? `@${s.name.replace(/[^A-Za-z0-9]/g, '')}` : '';
@@ -124,6 +128,7 @@ export default function StarClub() {
           <ReleaseCard starId={id} star={s} fan={fan} act={act} onParty={() => nav(`/party/${enc(id)}`)} />
         </div>
         {s && <BirthdayWall star={s} fan={fan} act={act} />}
+        {s && <ClubZone starId={id} star={s} fan={fan} act={act} photos={photos.filter((p) => !p.href).map((p) => p.src).concat(photos.filter((p) => p.href).map((p) => p.src))} onCompose={(k) => act(async () => { setComposerKind(k); setComposer(true); })} />}
 
         {club?.artTop?.length > 0 && (
           <>
@@ -168,7 +173,7 @@ export default function StarClub() {
       </section>
 
       {need && <AuthSheet fan={fan} onClose={() => setNeed(null)} onDone={async () => { const fn = need; setNeed(null); try { await fn(); await reload(); } catch (e) { setErr(e.message); } }} />}
-      {composer && <Composer starId={id} meta={meta} onClose={() => setComposer(false)} onPosted={() => { setComposer(false); setTab('fans'); reload(); }} />}
+      {composer && <Composer starId={id} meta={meta} initialKind={composerKind} onClose={() => setComposer(false)} onPosted={() => { setComposer(false); setTab('fans'); reload(); }} />}
 
       <div className="club-feed">
         {viewPhoto && createPortal(
@@ -230,6 +235,19 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
   const mine = rel?.mine;
   const { city } = useCity();
   const [cdShare, setCdShare] = useState(false);
+  const [review, setReview] = useState('');
+  const [stars, setStars] = useState(0);
+  const [box, setBox] = useState(null);
+  const theatre = useRef(null);
+  const [checkinMsg, setCheckinMsg] = useState('');
+  useEffect(() => { fetch(`/api/fans/club/${enc(starId)}/boxoffice`).then((r) => r.json()).then((j) => setBox(j.boxOffice || null)).catch(() => {}); }, [starId]);
+  const nearRelease = film?.date && (() => { const d = (new Date(`${film.date}T00:00:00+05:30`) - Date.now()) / 864e5; return d <= 1 && d >= -3; })();
+  const theatreCheckin = async (file) => act(async () => {
+    const image = await readImage(file, 1280);
+    await fanPost(`/api/fans/club/${enc(starId)}/release/${film.qid}/photo`, { image });
+    setCheckinMsg(t('Checked in from the theatre! Your photo is in the club feed.'));
+    await load();
+  });
   const check = (status, rating) => act(async () => { await fanPost(`/api/fans/club/${enc(starId)}/release/${film.qid}`, { status, rating, city: city || '' }); await load(); setPickRating(false); });
 
   if (!rel) return <div className="release release--loading"><Skel h={88} r={20} /></div>;
@@ -239,7 +257,7 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
       <div className="release__poster">{film.poster ? <img src={sized(film.poster, 90)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = film.poster; } }} alt={film.title} referrerPolicy="no-referrer" /> : <Clapperboard size={26} />}</div>
       <div className="release__body">
         <small className="release__kicker">{released ? t('Now in cinemas') : film.date ? t('Next release') : t('Announced')}</small>
-        <b>{film.title}</b>
+        <Link to={`/film/${film.qid}`} className="release__title"><b>{film.title}</b></Link>
         {cd ? (
           <span className="release__cd">{[['d', cd.d], ['h', cd.h], ['m', cd.m], ['s', cd.s]].map(([k, v]) => <span key={k}><b>{String(v).padStart(2, '0')}</b><i>{k}</i></span>)}</span>
         ) : (
@@ -250,6 +268,14 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
           <span><Ticket size={12} /> {t('{n} watched', { n: rel.watched })}</span>
           {rel.rating && <span><Star size={12} fill="#f4b400" color="#e0a100" /> {rel.rating} ({rel.ratings})</span>}
         </span>
+        {rel.hype && (
+          <div className={`hype hype--${rel.hype.score >= 60 ? 'hot' : 'warm'}`} title={t('Hype from fans going, FDFS, club posts and club size')}>
+            <span className="hype__label"><Flame size={12} /> {t('Hype')} · {t(rel.hype.label)}</span>
+            <span className="hype__bar"><i style={{ width: `${Math.max(4, rel.hype.score)}%` }} /></span>
+            <b>{rel.hype.score}</b>
+          </div>
+        )}
+        {box && <small className="release__box"><BarChart3 size={12} /> {t('Box office')} · {box.title}: {box.currency === 'INR' ? <><IndianRupee size={11} />{(box.amount / 1e7).toFixed(box.amount >= 1e9 ? 0 : 1)} cr</> : `${box.currency === 'USD' ? '$' : box.currency + ' '}${(box.amount / 1e6).toFixed(1)}M`} <i>({t('reported')})</i></small>}
         <div className="release__actions">
           <button className={mine?.status === 'going' ? 'is-on' : ''} onClick={() => check(mine?.status === 'going' ? 'none' : 'going')}>{mine?.status === 'going' ? <><Check size={13} /> {t('Going')}</> : t('I’m going')}</button>
           {(released || !film.date) && <button className={mine?.status === 'watched' ? 'is-on' : ''} onClick={() => setPickRating((v) => !v)}>{mine?.status === 'watched' ? <><Check size={13} /> {t('Watched it')} {mine.rating ? `· ${mine.rating}★` : ''}</> : t('Watched it')}</button>}
@@ -262,7 +288,10 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
               {mine?.status === 'going' && !released && <button type="button" className="share-chip" onClick={() => setFdfsShare({})}><Share2 size={13} /> {t("I'm going FDFS")}</button>}
               {cd && <button type="button" className="share-chip" onClick={() => setCdShare(true)}><Share2 size={13} /> {t('Share countdown')}</button>}
               <button type="button" className="share-chip" onClick={() => selfie.current.click()}><Camera size={13} /> {t('Theatre selfie frame')}</button>
+              {mine && nearRelease && !mine.photo && <button type="button" className="share-chip share-chip--hot" onClick={() => theatre.current.click()}><Ticket size={13} /> {t('Check in from the theatre')}</button>}
             </div>
+            <input ref={theatre} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) theatreCheckin(f); }} />
+            {checkinMsg && <small className="release__ok">{checkinMsg}</small>}
             <input ref={selfie} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) setFdfsShare({ photo: await readImage(f, 1600) }); }} />
           </div>
         )}
@@ -271,7 +300,7 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
             <ShareSheet
               onClose={() => setCdShare(false)}
               filename={`starloop-countdown-${film.qid}.png`}
-              card={{ eyebrow: 'Countdown', image: film.poster || star.image, big: `${cd.d}`, title: `${cd.d === 1 ? 'day' : 'days'} to ${film.title}`, sub: `${star.name} · ${rel.going} fans going${rel.cities?.[0] ? ` · ${rel.cities[0].city} leads` : ''}`, footer: 'Join the FDFS gang on StarLoop' }}
+              card={{ eyebrow: fan.me?.name ? `${fan.me.name}'s countdown` : 'Countdown', image: film.poster || star.image, big: `${cd.d}`, title: `${cd.d === 1 ? 'day' : 'days'} to ${film.title}`, sub: `${star.name} · ${rel.going} fans going${rel.cities?.[0] ? ` · ${rel.cities[0].city} leads` : ''}`, footer: 'Join the FDFS gang on StarLoop' }}
               text={`${cd.d} days to ${film.title}! 🎬 ${rel.going} fans are going. Join the FDFS gang:`}
               url={shareLink('fdfs', star.id, { film: film.title })}
             />
@@ -291,10 +320,13 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
           </Suspense>
         )}
         {released && <button className="release__party" onClick={onParty}><PartyPopper size={14} /> {t('Join the watch party')}</button>}
-        {!released && film.date && <small className="release__partynote"><PartyPopper size={11} /> {t('Watch party opens on release day')}</small>}
+        {!released && film.date && (nearRelease ? <button className="release__party" onClick={onParty}><PartyPopper size={14} /> {t('Join the FDFS live room')}</button>
+          : <small className="release__partynote"><PartyPopper size={11} /> {t('FDFS live room opens the day before release')}</small>)}
         {pickRating && (
           <div className="release__rate">
-            {[1, 2, 3, 4, 5].map((r) => <button key={r} onClick={() => check('watched', r)} aria-label={`${r} stars`}><Star size={20} fill={(mine?.rating || 0) >= r ? '#f4b400' : 'none'} color="#e0a100" /></button>)}
+            <div>{[1, 2, 3, 4, 5].map((r) => <button key={r} onClick={() => setStars(r)} aria-label={`${r} stars`}><Star size={22} fill={(stars || mine?.rating || 0) >= r ? '#f4b400' : 'none'} color="#e0a100" /></button>)}</div>
+            <textarea className="sheet__input" rows={2} maxLength={280} value={review} onChange={(e) => setReview(e.target.value)} placeholder={t('Your review in a line (optional)')} />
+            <button type="button" className="club-btn club-btn--primary" disabled={!(stars || mine?.rating)} onClick={() => act(async () => { await fanPost(`/api/fans/club/${enc(starId)}/release/${film.qid}`, { status: 'watched', rating: stars || mine?.rating, review, city: city || '' }); await load(); setPickRating(false); })}>{t('Post rating')}</button>
           </div>
         )}
       </div>
@@ -302,9 +334,10 @@ function ReleaseCard({ starId, star, fan, act, onParty }) {
   );
 }
 
-function Composer({ starId, meta, onClose, onPosted }) {
+const CONTEST_KINDS = ['art', 'meme', 'edit'];
+function Composer({ starId, meta, onClose, onPosted, initialKind = 'post' }) {
   const [text, setText] = useState('');
-  const [kind, setKind] = useState('post');
+  const [kind, setKind] = useState(initialKind);
   const [goal, setGoal] = useState(100);
   const [endsAt, setEndsAt] = useState('');
   const [image, setImage] = useState(null);
@@ -314,7 +347,7 @@ function Composer({ starId, meta, onClose, onPosted }) {
   const submit = async (e) => {
     e.preventDefault();
     if (kind === 'campaign' && !(Number(goal) >= 2)) return setErr('Set a goal of at least 2 fans');
-    if (kind === 'art' && !image) return setErr('Add your poster, edit or artwork first');
+    if (CONTEST_KINDS.includes(kind) && !image) return setErr(kind === 'meme' ? 'Add your meme image first' : kind === 'edit' ? 'Add your edit (image or poster) first' : 'Add your poster, edit or artwork first');
     setBusy(true); setErr('');
     try {
       await fanPost(`/api/fans/club/${enc(starId)}/posts`, { text, kind, image, goal: Number(goal), endsAt: endsAt || null, ...meta });
@@ -329,6 +362,8 @@ function Composer({ starId, meta, onClose, onPosted }) {
           <button type="button" className={kind === 'post' ? 'is-active' : ''} onClick={() => setKind('post')}>Post</button>
           <button type="button" className={kind === 'campaign' ? 'is-active' : ''} onClick={() => setKind('campaign')}><Megaphone size={13} /> Campaign</button>
           <button type="button" className={kind === 'art' ? 'is-active' : ''} onClick={() => setKind('art')}><Palette size={13} /> Fan art</button>
+          <button type="button" className={kind === 'meme' ? 'is-active' : ''} onClick={() => setKind('meme')}>😂 Meme</button>
+          <button type="button" className={kind === 'edit' ? 'is-active' : ''} onClick={() => setKind('edit')}><Clapperboard size={13} /> Edit</button>
         </div>
         <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} rows={4} autoFocus
           placeholder={kind === 'campaign' ? 'Rally fans: e.g. “500 fans for First Day First Show!”' : `Say something about ${meta.starName}…`} />
@@ -343,7 +378,7 @@ function Composer({ starId, meta, onClose, onPosted }) {
         <footer>
           <button type="button" className="sheet__icon" onClick={() => file.current.click()}><Camera size={18} /> Photo</button>
           <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { try { setImage(await readImage(e.target.files[0])); } catch (x) { setErr(x.message); } }} />
-          <button className="club-btn club-btn--primary" disabled={busy || (!text.trim() && !image)}>{busy ? 'Posting…' : kind === 'campaign' ? 'Launch' : kind === 'art' ? 'Submit art' : 'Post'}</button>
+          <button className="club-btn club-btn--primary" disabled={busy || (!text.trim() && !image)}>{busy ? 'Posting…' : kind === 'campaign' ? 'Launch' : CONTEST_KINDS.includes(kind) ? 'Enter contest' : 'Post'}</button>
         </footer>
       </form>
     </div>,

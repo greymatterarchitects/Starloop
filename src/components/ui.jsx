@@ -81,14 +81,16 @@ export function BellButton({ dot = 'red', plain }) {
             // News alerts open the story inside StarLoop, like everywhere else.
             return n.external
               ? <button key={n.id} className="alerts__item" onClick={() => { setOpen(false); openNews(nav, n.story || { url: n.link, title: n.text, publishedAt: n.at, image: n.image }, n.star || null); }}>{content}</button>
-              : <button key={n.id} className="alerts__item" onClick={() => { setOpen(false); nav(n.link); }}>{content}</button>;
+              : /passed you/.test(n.text)
+                ? <div key={n.id} className="alerts__item alerts__item--fight"><button type="button" className="alerts__main" onClick={() => { setOpen(false); nav(n.link); }}>{content}</button><button type="button" className="alerts__fight" onClick={() => { setOpen(false); nav(`${n.link}${n.link.includes('?') ? '&' : '?'}fight=1`); }}>Fight back</button></div>
+                : <button key={n.id} className="alerts__item" onClick={() => { setOpen(false); nav(n.link); }}>{content}</button>;
           })}
         </div>
       )}
     </div>
   );
 }
-const ALERT_LABEL = { message: 'Message', news: 'Breaking', like: 'Like', comment: 'Comment', share: 'Share', follow: 'New follower', campaign: 'Campaign', rank: 'Top Fans' };
+const ALERT_LABEL = { message: 'Message', news: 'Breaking', social: 'Social', like: 'Like', comment: 'Comment', share: 'Share', follow: 'New follower', campaign: 'Campaign', rank: 'Top Fans', digest: 'Daily digest', weekly: 'Club weekly', film: 'New film', squad: 'Squad', creator: 'Creator' };
 
 /* ---------- Laurel rank badge ---------- */
 const LAUREL = { 1: '#d6a243', 2: '#a3a3ad', 3: '#c27a4e' };

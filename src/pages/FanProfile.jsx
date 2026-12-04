@@ -6,6 +6,9 @@ import { fanGet, peekFan, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, Skel, TierBadge } from '../components/ui.jsx';
 import { AuthSheet } from './StarClub.jsx';
 import FeedCard from '../components/FeedCard.jsx';
+import { ACH_ICONS } from '../components/FanHub.jsx';
+import { sized } from '../img.js';
+import { BadgeCheck, Megaphone as CreatorIcon, Shield, X } from 'lucide-react';
 
 const BADGE_ICONS = { palette: Palette, pen: PenLine, ticket: Ticket, megaphone: Megaphone, brain: Brain, message: MessagesSquare, crown: Crown, cake: Cake, flag: Flag, users: UsersRound };
 
@@ -20,6 +23,7 @@ export default function FanProfile() {
   const [showClubs, setShowClubs] = useState(false);
   const [need, setNeed] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [people, setPeople] = useState(null); // 'followers' | 'following'
 
   const load = useCallback(() => fanGet(`/api/fans/users/${id}`).then((j) => { setP(j); setError(''); }).catch((e) => setError(e.message)), [id, fan.id]);
   useEffect(() => { setP(null); load(); }, [load]);
@@ -43,20 +47,35 @@ export default function FanProfile() {
   const photos = (p?.posts || []).filter((x) => x.image);
   return (
     <div className="page page--club page--fan">
-      <header className="club-hero club-hero--fan">
+      <header className={`club-hero club-hero--fan ${p?.theme?.image ? 'club-hero--themed' : ''}`} style={p?.theme?.image ? { '--theme-img': `url("${sized(p.theme.image, 420)}")` } : undefined}>
         <button className="club-hero__btn" onClick={() => nav(-1)} aria-label="Back"><ArrowLeft size={20} /></button>
+        {p?.theme && <span className="club-hero__theme">{p.theme.name} fan</span>}
         {isMe
           ? <button className="club-hero__btn" onClick={async () => { await fan.logout(); nav('/profile'); }} aria-label="Log out"><LogOut size={18} /></button>
           : <Link className="club-hero__btn" to="/chat/all" aria-label="Fan chat"><MessageCircle size={19} /></Link>}
       </header>
 
       <section className="club-sheet">
-        <span className="club-avatar"><span className="ring ring--violet">{p ? <Avatar src={p.avatar} name={p.name} size={88} /> : <Skel w={92} h={92} r={99} />}</span></span>
+        <span className="club-avatar"><span className={p?.frame ? `frame frame--${p.frame} frame--lg` : 'ring ring--violet'}>{p ? <Avatar src={p.avatar} name={p.name} size={88} /> : <Skel w={92} h={92} r={99} />}</span></span>
         <div className="club-stats">
           <div><b>{p ? p.stats.posts : '–'}</b><small>Posts</small></div>
-          <div><b>{p ? p.stats.followers : '–'}</b><small>Followers</small></div>
+          <button type="button" onClick={() => p && setPeople('followers')}><b>{p ? p.stats.followers : '–'}</b><small>Followers</small></button>
         </div>
-        <h1 className="club-handle">{p ? `@${p.handle}` : <Skel w={120} h={16} />}</h1>
+        <h1 className="club-handle">{p ? <>@{p.handle} {p.superfan && <BadgeCheck size={17} className="fan-check" aria-label="Verified superfan" />}</> : <Skel w={120} h={16} />}</h1>
+        {p?.title && <p className="fan-title">{p.title}</p>}
+        {p && (p.superfan || p.creator || p.roles?.length > 0) && (
+          <div className="fan-roles">
+            {p.superfan && <span className="fan-role fan-role--super"><BadgeCheck size={12} /> Verified superfan</span>}
+            {p.creator && <span className="fan-role fan-role--creator"><CreatorIcon size={12} /> Creator</span>}
+            {(p.roles || []).map((r) => <Link key={r.starId + r.role} to={`/star/${encodeURIComponent(r.starId)}`} className={`fan-role fan-role--${r.role.toLowerCase().replace(/[^a-z]/g, '')}`}>{r.role === 'Captain' ? <Crown size={12} /> : <Shield size={12} />} {r.role} · {r.starName.split(' ')[0]}</Link>)}
+          </div>
+        )}
+        {p?.level && (
+          <div className="fan-level"><b>LV {p.level}</b><span><i style={{ width: `${Math.min(100, ((p.stats.points - p.levelFrom) / Math.max(1, p.levelTo - p.levelFrom)) * 100)}%` }} /></span><small>{p.achievementsDone}/{p.achievementsTotal} achievements · {p.stickers} stickers</small></div>
+        )}
+        {p?.pinned?.length > 0 && (
+          <div className="fan-pins">{p.pinned.map((a) => { const I = ACH_ICONS[a.icon] || Trophy; return <span key={a.id} className="fan-pin" title={a.desc}><I size={16} /><small>{a.label}</small></span>; })}</div>
+        )}
         {p?.tier && <TierBadge tier={p.tier} big />}
         {p && <p className="club-role"><Trophy size={13} /> {p.stats.points} fan points · {p.stats.clubs} clubs</p>}
         <p className="club-bio">{p ? p.bio || (isMe ? 'Add a short bio so other fans know you.' : `${p.name} is a StarLoop fan.`) : <Skel h={30} />}</p>
@@ -118,10 +137,27 @@ export default function FanProfile() {
       </div>
 
       {need && <AuthSheet fan={fan} onClose={() => setNeed(null)} onDone={async () => { const fn = need; setNeed(null); await act(fn); }} />}
+      {people && <PeopleSheet id={id} which={people} onClose={() => setPeople(null)} />}
       {editing && p && <EditSheet fan={fan} profile={p} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); load(); }} />}
       <BottomNavHome />
     </div>
   );
+}
+
+function PeopleSheet({ id, which, onClose }) {
+  const [d, setD] = useState(null);
+  const [tab, setTab] = useState(which);
+  useEffect(() => { fanGet(`/api/fans/users/${id}/follows`).then(setD).catch(() => setD({ followers: [], following: [] })); }, [id]);
+  const list = d?.[tab] || [];
+  return createPortal(
+    <div className="sheet" onClick={onClose}>
+      <div className="sheet__panel sheet__panel--tall" onClick={(e) => e.stopPropagation()}>
+        <header><div className="seg"><button className={tab === 'followers' ? 'is-active' : ''} onClick={() => setTab('followers')}>Followers</button><button className={tab === 'following' ? 'is-active' : ''} onClick={() => setTab('following')}>Following</button></div><button type="button" onClick={onClose} aria-label="Close"><X size={20} /></button></header>
+        {!d && <Skel h={120} r={16} />}
+        {d && !list.length && <p className="empty">{tab === 'followers' ? 'No followers yet.' : 'Not following anyone yet.'}</p>}
+        <ol className="lboard">{list.map((u) => <li key={u.id}><Link to={`/fan/${u.id}`} onClick={onClose}><span className={`frame frame--${u.frame || 'none'}`}><Avatar src={u.avatar} name={u.name} size={40} /></span><span><b>{u.name}{u.superfan && ' ✓'}</b><small>@{u.handle}{u.title ? ` · ${u.title}` : ''}</small></span></Link></li>)}</ol>
+      </div>
+    </div>, document.body);
 }
 
 function EditSheet({ fan, profile, onClose, onSaved }) {

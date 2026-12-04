@@ -25,7 +25,31 @@
       "destination": "/api"
     },
     {
-      "source": "/((?!assets/|favicon).*)",
+      "source": "/star/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/film/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/fan/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/leaders",
+      "destination": "/api"
+    },
+    {
+      "source": "/sitemap.xml",
+      "destination": "/api"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!assets/|favicon|sw.js|manifest).*)",
       "destination": "/index.html"
     }
   ],
@@ -45,6 +69,15 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=604800"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
         }
       ]
     }

@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 /* Tiny i18n: the English text is the key, so anything not yet translated falls back to English.
    Each language file is loaded only when a fan picks that language (keeps the main bundle small). */
 export const LANGS = [
-  ['en', 'English'], ['te', 'తెలుగు'], ['ta', 'தமிழ்'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'],
+  ['en', 'English'], ['hi', 'हिन्दी'], ['te', 'తెలుగు'], ['ta', 'தமிழ்'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'],
 ];
 const LOADERS = {
+  hi: () => import('./locales/hi.js'),
   te: () => import('./locales/te.js'),
   ta: () => import('./locales/ta.js'),
   kn: () => import('./locales/kn.js'),

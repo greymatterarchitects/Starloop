@@ -14,11 +14,15 @@ import { bestPortrait } from './commons.js';
 import { OUTLETS, outletItems } from './outlets.js';
 import { discoveredStars } from './discover.js';
 import { ogRouter } from './og.js';
+import './extras.js';
+import { seoRouter } from './seo.js';
 
 const app = express();
 app.set('trust proxy', true);
 // Share links (/s/...) with Open Graph previews, and their preview images.
 app.use(ogRouter);
+// Search-engine pages for stars, films, fans and leaderboards; sitemap and robots.txt.
+app.use(seoRouter);
 // Fan profiles, clubs, posts (larger body limit for photo uploads) – mounted before the default JSON parser.
 app.use('/api/fans', fanRouter);
 app.use('/uploads', express.static(UPLOADS, { maxAge: '7d' }));
