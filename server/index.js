@@ -59,6 +59,12 @@ app.get('/api/health', async (req, res) => {
     try { await redis.get('starloop:ver'); out.redis = { reachable: true, ms: Date.now() - t }; }
     catch (e) { out.ok = false; out.redis = { reachable: false, error: e.message }; }
   }
+  if (req.query.sizes === '1' && redis) {
+    // How big the stored items are (Upstash refuses items over its request limit, so oversized ones silently never save).
+    const keys = ['starloop:db', 'starloop:c:stars:v4:tollywood:global:447', 'starloop:c:stars:v4:bollywood:global:500', 'starloop:c:outlets'];
+    out.sizes = {};
+    for (const k of keys) { try { out.sizes[k] = await redis.strlen(k); } catch (e) { out.sizes[k] = e.message.slice(0, 60); } }
+  }
   if (req.query.sources === '1') {
     // Can this server reach the Wikipedia view-count service right now? (status + time for 10 parallel requests)
     const t = Date.now(); const codes = {};
