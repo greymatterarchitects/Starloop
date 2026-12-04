@@ -12,13 +12,16 @@ export function Logo() {
 }
 
 /* ---------- Avatar with graceful fallback (initials) ---------- */
-export function Avatar({ src, name = '', size = 48, className = '', style }) {
+// priority: the page's main photo (star page header) loads at once, at high priority, over a small blurred
+// preview the phone usually already has (the same photo at circle size), so there is never an empty circle.
+export function Avatar({ src, name = '', size = 48, className = '', style, priority = false }) {
   const [broken, setBroken] = useState(false);
   const initials = name.split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+  const preview = priority && src && size > 60 ? sized(src, 60) : null; // 120px: the copy the star circles already loaded
   return (
-    <span className={`avatar ${className}`} style={{ width: size, height: size, ...style }}>
+    <span className={`avatar ${className}`} style={{ width: size, height: size, ...(preview ? { backgroundImage: `url("${preview}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : null), ...style }}>
       {src && !broken ? (
-        <img src={sized(src, size)} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={(e) => { if (e.currentTarget.dataset.fb !== '1' && sized(src, size) !== src) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = src; } else setBroken(true); }} />
+        <img src={sized(src, size)} alt={name} loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} referrerPolicy="no-referrer" onError={(e) => { if (e.currentTarget.dataset.fb !== '1' && sized(src, size) !== src) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = src; } else setBroken(true); }} />
       ) : (
         <span className="avatar__initials" style={{ fontSize: size * 0.36 }}>{initials || <User size={size * 0.5} />}</span>
       )}

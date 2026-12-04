@@ -77,7 +77,7 @@ export default function StarClub() {
 
       <section className="club-sheet">
         <button className="club-avatar" onClick={() => s && openStory(s)} aria-label="View stories">
-          <span className="ring ring--sunset">{s ? <Avatar src={s.image} name={s.name} size={88} /> : <Skel w={92} h={92} r={99} />}</span>
+          <span className="ring ring--sunset">{s ? <Avatar src={s.image} name={s.name} size={88} priority /> : <Skel w={92} h={92} r={99} />}</span>
         </button>
         <div className="club-stats">
           <div><b>{club ? compact(club.followers) : '–'}</b><small>{t('Followers')}</small></div>
