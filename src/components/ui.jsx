@@ -1,3 +1,4 @@
+import { openNews } from '../newsItem.js';
 import { sized } from '../img.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
@@ -21,7 +22,7 @@ export function Avatar({ src, name = '', size = 48, className = '', style, prior
   return (
     <span className={`avatar ${className}`} style={{ width: size, height: size, ...(preview ? { backgroundImage: `url("${preview}")`, backgroundSize: 'cover', backgroundPosition: 'center' } : null), ...style }}>
       {src && !broken ? (
-        <img src={sized(src, size)} alt={name} loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} referrerPolicy="no-referrer" onError={(e) => { if (e.currentTarget.dataset.fb !== '1' && sized(src, size) !== src) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = src; } else setBroken(true); }} />
+        <img src={sized(src, size)} alt={name} loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : 'auto'} referrerPolicy="no-referrer" onError={(e) => { if (e.currentTarget.dataset.fb !== '1' && sized(src, size) !== src) { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = src; } else setBroken(true); }} />
       ) : (
         <span className="avatar__initials" style={{ fontSize: size * 0.36 }}>{initials || <User size={size * 0.5} />}</span>
       )}
@@ -77,8 +78,9 @@ export function BellButton({ dot = 'red', plain }) {
                 {!n.read && <i className="alerts__dot" />}
               </>
             );
+            // News alerts open the story inside StarLoop, like everywhere else.
             return n.external
-              ? <a key={n.id} className="alerts__item" href={n.link} target="_blank" rel="noreferrer">{content}</a>
+              ? <button key={n.id} className="alerts__item" onClick={() => { setOpen(false); openNews(nav, n.story || { url: n.link, title: n.text, publishedAt: n.at, image: n.image }, n.star || null); }}>{content}</button>
               : <button key={n.id} className="alerts__item" onClick={() => { setOpen(false); nav(n.link); }}>{content}</button>;
           })}
         </div>

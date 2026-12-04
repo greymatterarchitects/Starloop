@@ -1,3 +1,4 @@
+import { openNews } from '../newsItem.js';
 import { sized } from '../img.js';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -80,7 +81,7 @@ export default function Discover() {
       <div className="foryou">
         {(forYou || [null, null, null]).slice(0, 14).map((p, i) =>
           p ? (
-            <a key={p.url} className="fy" href={p.url} target="_blank" rel="noreferrer">
+            <button type="button" key={p.url} className="fy" onClick={() => openNews(nav, p, p.star)}>
               <img src={sized(p.image || p.star.image, 250)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = p.image || p.star.image; } }} alt="" loading="lazy" referrerPolicy="no-referrer" />
               <span className="fy__shade" />
               <em className="glass-chip fy__time">{timeAgo(p.publishedAt).replace(' ago', '')}</em>
@@ -88,7 +89,7 @@ export default function Discover() {
                 <small><Avatar src={p.star.image} name={p.star.name} size={16} /> {p.star.name}</small>
                 <b>{p.title}</b>
               </span>
-            </a>
+            </button>
           ) : (
             <Skel key={i} w={130} h={170} r={16} style={{ flex: '0 0 auto' }} />
           ),

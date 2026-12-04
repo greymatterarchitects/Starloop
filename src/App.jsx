@@ -14,6 +14,7 @@ import StarClub from './pages/StarClub.jsx';
 const FanProfile = lazy(() => import('./pages/FanProfile.jsx'));
 const Party = lazy(() => import('./pages/Party.jsx'));
 const Admin = lazy(() => import('./pages/Admin.jsx'));
+const NewsPage = lazy(() => import('./pages/NewsPage.jsx'));
 import { StoryProvider } from './components/StoryViewer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 
@@ -44,6 +45,7 @@ export default function App() {
             <Route path="/fan/:id" element={<FanProfile />} />
             <Route path="/party/:id" element={<Party />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/news/:id" element={<NewsPage />} />
             <Route path="*" element={<Home />} />
           </Routes>
           </Suspense>

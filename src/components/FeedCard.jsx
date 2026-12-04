@@ -1,3 +1,4 @@
+import { openNews } from '../newsItem.js';
 import { sized } from '../img.js';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -53,21 +54,21 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
   return (
     <article className="apost">
       <Reason text={item.reason} />
-      <a className="apost__media" href={item.url} target="_blank" rel="noreferrer">
+      <div className="apost__media" role="link" tabIndex={0} onClick={() => openNews(nav, item, s)} onKeyDown={(e) => e.key === 'Enter' && openNews(nav, item, s)}>
         <img src={sized(img, 420)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = img; } }} alt="" loading="lazy" referrerPolicy="no-referrer" />
         <span className="apost__shade" />
-        <button className="apost__author" onClick={(e) => { e.preventDefault(); nav(`/star/${enc(s.id)}`); }}>
+        <button className="apost__author" onClick={(e) => { e.preventDefault(); e.stopPropagation(); nav(`/star/${enc(s.id)}`); }}>
           <Avatar src={s.image} name={s.name} size={26} />
           <span>{s.fullName || s.name}</span>
           <Verified size={14} />
           <span role="button" tabIndex={0} className={`follow-btn ${following ? 'is-on' : ''}`} onClick={follow}>{following ? 'Following' : 'Follow'}</span>
         </button>
         <span className="apost__pill">
-          <button className={liked ? 'is-liked' : ''} aria-pressed={liked} aria-label="Like" onClick={(e) => { e.preventDefault(); setLikes((l) => { const n = { ...l }; liked ? delete n[item.url] : (n[item.url] = 1); return n; }); }}>
+          <button className={liked ? 'is-liked' : ''} aria-pressed={liked} aria-label="Like" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setLikes((l) => { const n = { ...l }; liked ? delete n[item.url] : (n[item.url] = 1); return n; }); }}>
             <Heart size={15} fill={liked ? 'currentColor' : 'none'} strokeWidth={2} />
           </button>
           <i />
-          <button aria-label="Share" onClick={(e) => { e.preventDefault(); shareLink(item.title, item.url, setCopied); }}><Forward size={15} strokeWidth={2} /></button>
+          <button aria-label="Share" onClick={(e) => { e.preventDefault(); e.stopPropagation(); shareLink(item.title, `${location.origin}/star/${enc(s.id)}`, setCopied); }}><Forward size={15} strokeWidth={2} /></button>
           {copied && <em>Copied</em>}
         </span>
         {coStars.length > 0 && (
@@ -75,8 +76,8 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
             {coStars.map((x) => <span key={x.id} className="apost__co"><Avatar src={x.image} name={x.name} size={30} /><Heart size={10} fill="#ef3b62" strokeWidth={0} /></span>)}
           </span>
         )}
-      </a>
-      <div className="apost__body">
+      </div>
+      <div className="apost__body apost__body--link" role="link" tabIndex={0} onClick={() => openNews(nav, item, s)}>
         <Avatar src={s.image} name={s.name} size={26} />
         <div>
           <b>{s.fullName || s.name} <small>· {timeAgo(item.publishedAt)}</small></b>

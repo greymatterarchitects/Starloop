@@ -1,4 +1,5 @@
 import { sized } from '../img.js';
+import { openNews } from '../newsItem.js';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft } from 'lucide-react';
 import { INDUSTRY_CHIPS, timeAgo, useApi } from '../api.js';
@@ -20,10 +21,10 @@ export function ClubDetail() {
       <div className="news-list">
         {loading && !data && Array.from({ length: 5 }, (_, i) => <Skel key={i} h={96} r={16} />)}
         {(data?.items || []).map((n) => (
-          <a key={n.url} className="news" href={n.url} target="_blank" rel="noreferrer">
+          <button type="button" key={n.url} className="news" onClick={() => openNews(nav, n, null)}>
             {n.image && <img src={sized(n.image, 420)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = n.image; } }} alt="" loading="lazy" referrerPolicy="no-referrer" />}
             <span><b>{n.title}</b><small>{n.source} · {timeAgo(n.publishedAt)}</small></span>
-          </a>
+          </button>
         ))}
       </div>
       <BottomNavDiscover />

@@ -43,6 +43,7 @@ export default function StarClub() {
   const [err, setErr] = useState('');
   const [sharing, setSharing] = useState(false);
   const [reel, setReel] = useState(false);
+  const [viewPhoto, setViewPhoto] = useState(null);
   // Rank alerts link here with ?share=rank: open the fan card ready to share.
   const [params, setParams] = useSearchParams();
   useEffect(() => { if (params.get('share') === 'rank' && club?.myRank) { setSharing(true); params.delete('share'); setParams(params, { replace: true }); } }, [club?.myRank]);
@@ -169,14 +170,19 @@ export default function StarClub() {
       {composer && <Composer starId={id} meta={meta} onClose={() => setComposer(false)} onPosted={() => { setComposer(false); setTab('fans'); reload(); }} />}
 
       <div className="club-feed">
+        {viewPhoto && createPortal(
+          <div className="photo-view" onClick={() => setViewPhoto(null)} role="dialog" aria-label="Photo">
+            <img src={sized(viewPhoto.src, 500)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = viewPhoto.src; } }} alt="" referrerPolicy="no-referrer" />
+            {viewPhoto.by && <small>Photo: {viewPhoto.by}</small>}
+          </div>, document.body)}
         {tab === 'photos' && (
           <div className="photo-grid">
             {photos.length === 0 && <p className="empty">No photos yet.</p>}
             {photos.map((p, i) => (
-              <a key={p.key} className={`photo-grid__cell ${i % 5 === 0 ? 'is-big' : ''}`} href={p.href || p.src} target="_blank" rel="noreferrer">
+              <button type="button" key={p.key} className={`photo-grid__cell ${i % 5 === 0 ? 'is-big' : ''}`} onClick={() => setViewPhoto(p)}>
                 <img src={sized(p.src, 165)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = p.src; } }} alt="" loading="lazy" referrerPolicy="no-referrer" />
                 {p.by && <em className="glass-chip photo-grid__by">{p.by}</em>}
-              </a>
+              </button>
             ))}
           </div>
         )}

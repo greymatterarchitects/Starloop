@@ -472,7 +472,8 @@ fanRouter.get('/notifications', route(async (req) => {
     const name = meta.starName || starId.replace(/_/g, ' ').replace(/ \(.*\)$/, '');
     const items = await news(name, 3, name).catch(() => []);
     return items.filter((n) => n.publishedAt && n.publishedAt > new Date(Date.now() - 72 * 3600_000).toISOString())
-      .map((n) => ({ id: `news:${n.url}`, type: 'news', text: `${name}: ${n.title}`, link: n.url, external: true, image: meta.starImage, at: n.publishedAt, read: n.publishedAt <= since }));
+      .map((n) => ({ id: `news:${n.url}`, type: 'news', text: `${name}: ${n.title}`, link: n.url, external: true, image: meta.starImage, at: n.publishedAt, read: n.publishedAt <= since,
+        story: { url: n.url, title: n.title, summary: n.summary, image: n.image, source: n.source, publishedAt: n.publishedAt }, star: { id: starId, name, image: meta.starImage } }));
   }))).flat();
   const all = [...stored.map((n) => ({ ...n, actor: publicUser(db.users[n.actorId]) })), ...newsItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50);
   return { unread: all.filter((n) => !n.read).length, items: all };

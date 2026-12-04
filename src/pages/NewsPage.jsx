@@ -1,0 +1,81 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ChevronLeft, Forward, Heart } from 'lucide-react';
+import { timeAgo, useApi, useLocal } from '../api.js';
+import { sized } from '../img.js';
+import { openNews, readNews } from '../newsItem.js';
+import { Avatar, BottomNavHome, Skel, Verified } from '../components/ui.jsx';
+
+const enc = encodeURIComponent;
+
+/** A news story shown inside StarLoop: photo, headline, summary, who reported it, and more about the star. */
+export default function NewsPage() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  const item = readNews(id);
+  const star = item?.star || null;
+  const [likes, setLikes] = useLocal('starloop:likes', {});
+  const [copied, setCopied] = useState(false);
+  const key = `news:${id}`;
+  const liked = !!likes[key];
+  const more = useApi(star ? `/api/news?q=${enc(star.newsQuery || star.name)}&name=${enc(star.fullName || star.name)}&alias=${enc(star.name)}&limit=12` : null);
+
+  const share = async () => {
+    // Shares the star's StarLoop page with the headline, not the publisher's article.
+    const url = star ? `${location.origin}/star/${enc(star.id)}` : location.origin;
+    try {
+      if (navigator.share) await navigator.share({ title: item.title, text: item.title, url });
+      else { await navigator.clipboard.writeText(`${item.title}\n${url}`); setCopied(true); setTimeout(() => setCopied(false), 1600); }
+    } catch {}
+  };
+
+  if (!item) {
+    return (
+      <div className="page news-page">
+        <button className="back" onClick={() => nav(-1)}><ChevronLeft size={22} /> Back</button>
+        <p className="empty">This story is no longer available. <Link to="/">Back to Home</Link></p>
+        <BottomNavHome />
+      </div>
+    );
+  }
+  const others = (more.data || []).filter((n) => n.title !== item.title).slice(0, 8);
+  return (
+    <div className="page news-page">
+      <button className="back" onClick={() => nav(-1)}><ChevronLeft size={22} /> Back</button>
+      {item.image && (
+        <div className="news-page__photo">
+          <img src={sized(item.image, 420)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = item.image; } }} alt="" referrerPolicy="no-referrer" />
+        </div>
+      )}
+      <h1 className="news-page__title">{item.title}</h1>
+      <p className="news-page__meta">{item.source ? `${item.source} · ` : ''}{timeAgo(item.publishedAt)}</p>
+      {star && (
+        <Link to={`/star/${enc(star.id)}`} className="news-page__star">
+          <Avatar src={star.image} name={star.name} size={34} />
+          <span><b>{star.fullName || star.name} <Verified size={13} /></b><small>Open fan club</small></span>
+        </Link>
+      )}
+      {item.summary ? <p className="news-page__summary">{item.summary}</p> : <p className="news-page__summary news-page__summary--none">Only the headline is available for this story.</p>}
+      <div className="news-page__actions">
+        <button type="button" className={`club-btn ${liked ? 'is-on' : ''}`} onClick={() => setLikes((l) => { const n = { ...l }; liked ? delete n[key] : (n[key] = 1); return n; })}>
+          <Heart size={15} fill={liked ? 'currentColor' : 'none'} /> {liked ? 'Liked' : 'Like'}
+        </button>
+        <button type="button" className="club-btn" onClick={share}><Forward size={15} /> {copied ? 'Copied' : 'Share'}</button>
+      </div>
+
+      {star && (
+        <section className="news-page__more">
+          <h2 className="sec-title">More about {star.name}</h2>
+          {more.loading && !more.data && <Skel h={80} r={16} />}
+          {others.map((n) => (
+            <button key={n.url} type="button" className="news" onClick={() => openNews(nav, n, star)}>
+              {n.image && <img src={sized(n.image, 120)} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+              <span><b>{n.title}</b><small>{n.source} · {timeAgo(n.publishedAt)}</small></span>
+            </button>
+          ))}
+        </section>
+      )}
+      <BottomNavHome />
+    </div>
+  );
+}

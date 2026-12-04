@@ -182,3 +182,30 @@ html:lang(te) body, html:lang(ta) body, html:lang(kn) body, html:lang(ml) body {
   .loc-chip span { display: none; }
   .topbar__mid { padding: 0 4px; }
 }
+
+/* ---------- news story inside StarLoop ---------- */
+.news-page { padding-bottom: 120px; }
+.news-page__photo { margin: 6px 0 14px; border-radius: 22px; overflow: hidden; background: #eee6f7; aspect-ratio: 16 / 10; }
+.news-page__photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.news-page__title { margin: 0 0 6px; font: 700 21px/1.3 var(--round); color: var(--ink); }
+.news-page__meta { margin: 0 0 12px; font: 500 12.5px var(--sans); color: #6a5b7a; }
+.news-page__star { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--glass-strong); border: 1px solid var(--glass-line); text-decoration: none; color: var(--ink); margin-bottom: 12px; }
+.news-page__star span { display: flex; flex-direction: column; }
+.news-page__star b { font: 700 14px var(--round); display: inline-flex; align-items: center; gap: 4px; }
+.news-page__star small { font: 500 12px var(--sans); color: #7b4fd0; }
+.news-page__summary { margin: 0 0 14px; font: 400 15px/1.6 var(--sans); color: #2b2145; }
+.news-page__summary--none { color: #8a7a9c; font-size: 13px; }
+.news-page__actions { display: flex; gap: 8px; margin-bottom: 18px; }
+.news-page__actions .club-btn { display: inline-flex; align-items: center; gap: 6px; }
+.news-page__more .news, button.news, button.fy { width: 100%; text-align: left; border: 0; cursor: pointer; font: inherit; }
+.news-page__more .news { display: flex; gap: 10px; align-items: center; padding: 8px; margin-bottom: 8px; border-radius: 14px; background: var(--glass-strong); }
+.news-page__more .news img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: none; }
+.news-page__more .news span { display: flex; flex-direction: column; gap: 3px; }
+.news-page__more .news b { font: 600 13px/1.35 var(--sans); color: var(--ink); }
+.news-page__more .news small { font: 500 11.5px var(--sans); color: #6a5b7a; }
+.apost__media, .apost__body--link { cursor: pointer; }
+button.photo-grid__cell { border: 0; padding: 0; cursor: zoom-in; }
+.story__more { border: 0; background: rgba(255,255,255,.92); color: #2b2145; border-radius: 99px; padding: 8px 14px; font: 600 13px var(--sans); display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.photo-view { position: fixed; inset: 0; z-index: 1100; background: rgba(15,8,25,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; cursor: zoom-out; }
+.photo-view img { max-width: 100%; max-height: 82vh; border-radius: 16px; object-fit: contain; }
+.photo-view small { color: rgba(255,255,255,.75); font: 500 12px var(--sans); }

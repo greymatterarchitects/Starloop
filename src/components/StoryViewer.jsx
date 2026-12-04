@@ -1,6 +1,8 @@
 import { sized } from '../img.js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ExternalLink, X } from 'lucide-react';
+import { ChevronRight, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { openNews } from '../newsItem.js';
 import { markSeen, timeAgo, useApi, useLocal } from '../api.js';
 import { Avatar, Verified } from './ui.jsx';
 
@@ -22,6 +24,7 @@ export function StoryProvider({ children }) {
 const DURATION = 6000;
 
 function StoryViewer({ star, onClose }) {
+  const nav = useNavigate();
   const q = star.newsQuery || star.fullName || star.name;
   const { data, loading, error } = useApi(`/api/news?q=${encodeURIComponent(q)}&limit=12&name=${encodeURIComponent(star.fullName || star.name)}`);
   const items = data || [];
@@ -97,7 +100,7 @@ function StoryViewer({ star, onClose }) {
           <footer className="story__foot">
             <h3>{item.title}</h3>
             {item.summary && <p>{item.summary}</p>}
-            <a href={item.url} target="_blank" rel="noreferrer">Read full story <ExternalLink size={15} /></a>
+            <button type="button" className="story__more" onClick={() => { const it = item; onClose(); openNews(nav, it, star); }}>Read story <ChevronRight size={15} /></button>
           </footer>
         )}
         {error && <footer className="story__foot"><p>Live news is unavailable right now.</p></footer>}
