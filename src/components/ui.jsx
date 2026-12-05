@@ -13,7 +13,10 @@ export function Logo() {
   return (
     <span className="logo">
       <img className="logo-img" src="/logo.png" alt="starloop" width="1000" height="263" />
-      <small className="logo-tag">Your celebrity clubs</small>
+      {/* Drawn at the wordmark's exact width: letter spacing stretches to fit, so both edges line up. */}
+      <svg className="logo-tag" viewBox="0 0 1000 80" aria-label="Your celebrity clubs" role="img">
+        <text x="14" y="64" textLength="972" lengthAdjust="spacing">YOUR CELEBRITY CLUBS</text>
+      </svg>
     </span>
   );
 }

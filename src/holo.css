@@ -411,5 +411,6 @@ body, .stage { background: #fbf8fd; }
 .ticket__count { display: flex; align-items: baseline; gap: 6px; }
 .ticket__count b { font: 700 26px/1 'Fredoka', var(--round); color: #1c1233; }
 .ticket__count small { font: 800 9px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }
-.logo { display: inline-flex; flex-direction: column; align-items: flex-start; flex: none; line-height: 1; }
-.logo-tag { margin: 2px 0 0 3px; font: 700 9.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2, #6b6480); opacity: 0.8; white-space: nowrap; }
+.logo { display: inline-grid; grid-template-columns: max-content; flex: none; line-height: 1; gap: 3px; }
+.logo-tag { display: block; width: 0; min-width: 100%; height: auto; overflow: visible; }
+.logo-tag text { font: 600 66px 'Fredoka', var(--round); fill: #5b4a86; opacity: 0.85; }
