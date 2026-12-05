@@ -408,3 +408,6 @@ body, .stage { background: #fbf8fd; }
 .logo-img { display: block; height: 34px; width: auto; }
 /* location chip sits between logo and the bell */
 .topbar__mid { flex: 1; display: flex; justify-content: center; min-width: 0; padding: 0 6px; }
+.ticket__count { display: flex; align-items: baseline; gap: 6px; }
+.ticket__count b { font: 700 26px/1 'Fredoka', var(--round); color: #1c1233; }
+.ticket__count small { font: 800 9px var(--sans); letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.75; }

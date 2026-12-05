@@ -1,4 +1,4 @@
-/* News stories open inside StarLoop (never on the publisher's site). The tapped story is kept for this
+/* News stories open inside StarLoop (with a small "Read on <publisher>" link to credit the source). The tapped story is kept for this
    browser session and shown by the /news/:id page. */
 const PREFIX = 'starloop:news:';
 
@@ -11,8 +11,7 @@ export function newsId(url) {
 /** Remember the story (and its star, if any) and open the StarLoop story page. */
 export function openNews(nav, item, star) {
   const id = newsId(item.url || item.title);
-  const { url, ...safe } = item; // the publisher link is not shown anywhere
-  try { sessionStorage.setItem(PREFIX + id, JSON.stringify({ ...safe, star: star || item.star || null })); } catch {}
+  try { sessionStorage.setItem(PREFIX + id, JSON.stringify({ ...item, star: star || item.star || null })); } catch {}
   nav(`/news/${id}`);
 }
 

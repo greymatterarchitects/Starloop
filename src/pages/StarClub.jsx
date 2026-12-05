@@ -94,7 +94,7 @@ export default function StarClub() {
           <div>{!club ? <><b>–</b><small>{t('Followers')}</small></> : club.followers ? <><b>{compact(club.followers)}</b><small>{t('Followers')}</small></> : <><b>✨</b><small>{t('Be the first follower')}</small></>}</div>
           <div>{!club ? <><b>–</b><small>{t('Club members')}</small></> : club.members ? <><b>{compact(club.members)}</b><small>{t('Club members')}</small></> : <><b>🎟️</b><small>{t('Be the first member')}</small></>}</div>
         </div>
-        <RatingTicket star={s} rating={rating} />
+        <RatingTicket star={s} club={club} />
         <h1 className="club-handle">{s ? <>{handle} <Verified size={16} /></> : <Skel w={120} h={16} />}</h1>
         {s && <p className="club-role">{s.role} · {s.industryLabel}</p>}
         {club?.champion && <p className="champion"><Trophy size={13} /> Battle champion · beat {club.champion.against} last week</p>}
@@ -404,20 +404,21 @@ function Composer({ starId, meta, onClose, onPosted, initialKind = 'post' }) {
 export { AuthSheet };export const JoinSheet = AuthSheet;
 
 /* Star rating as a holographic admission ticket (popularity from this week's Wikipedia readers). */
-function RatingTicket({ star, rating }) {
-  const score = star ? Number(star.score || 0).toFixed(1) : '–';
+function RatingTicket({ star, club }) {
   const serial = star ? String(Math.abs([...star.id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))).slice(0, 6).padStart(6, '0') : '000000';
+  const rank = club?.clubRank;
   return (
-    <div className="ticket" title={star ? `Popularity ${score}/10 from this week's Wikipedia readers` : ''}>
+    <div className="ticket" title="Club rank by number of members">
       <div className="ticket__stub">
-        <small>Fan score</small>
-        <b>{score}</b>
-        <i>/10</i>
+        <small>Club rank</small>
+        <b>{!club ? '–' : rank ? `#${rank}` : 'New'}</b>
+        <i>{rank && club.clubCount ? `of ${club.clubCount}` : 'by members'}</i>
       </div>
       <div className="ticket__main">
         <span className="ticket__top"><em>Worldwide</em><em>Week pass</em></span>
-        <span className="ticket__stars" aria-label={`${rating} out of 5 stars`}>
-          {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={19} className={i <= rating ? 'is-on' : ''} strokeWidth={1.6} />)}
+        <span className="ticket__count">
+          <b>{!club ? '–' : compact(club.members || 0)}</b>
+          <small>{club?.members === 1 ? 'member' : 'members'}</small>
         </span>
         <span className="ticket__bottom"><em>{star ? star.industryLabel : ''} · Trending</em><span className="ticket__barcode" aria-hidden />{serial}</span>
       </div>

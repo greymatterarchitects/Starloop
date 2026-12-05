@@ -572,6 +572,9 @@ fanRouter.get('/club/:starId', route((req) => {
   const followers = db.starFollows[star] || [];
   return {
     starId: star, members: club.members.length, followers: followers.length,
+    // Club rank by members: #1 is the biggest club; clubs with no members are unranked.
+    clubRank: club.members.length ? 1 + Object.values(db.clubs).filter((c) => (c.members?.length || 0) > club.members.length).length : null,
+    clubCount: Object.values(db.clubs).filter((c) => c.members?.length).length,
     champion: battleChampion(star), artTop: weeklyArt(star).slice(0, 3).map((p) => postView(p, viewer)),
     joined: !!viewer && club.members.includes(viewer), following: !!viewer && followers.some((f) => (f.id || f) === viewer),
     ...(() => { const all = fanScores(star), i = viewer ? all.findIndex((f) => f.user?.id === viewer) : -1; return { topFans: all.slice(0, 20), myRank: i >= 0 ? i + 1 : null, myPoints: i >= 0 ? all[i].points : 0, totalFans: all.length }; })(),

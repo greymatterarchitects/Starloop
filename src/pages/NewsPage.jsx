@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Forward, Heart } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, Forward, Heart } from 'lucide-react';
 import { timeAgo, useApi, useLocal } from '../api.js';
 import { sized } from '../img.js';
 import { openNews, readNews } from '../newsItem.js';
@@ -62,6 +62,11 @@ export default function NewsPage() {
         </button>
         <button type="button" className="club-btn" onClick={share}><Forward size={15} /> {copied ? 'Copied' : 'Share'}</button>
       </div>
+      {/^https?:\/\//.test(item.url || '') && (
+        <a className="news-page__source" href={item.url} target="_blank" rel="noopener noreferrer nofollow">
+          Read on {item.source || 'source'} <ArrowUpRight size={15} />
+        </a>
+      )}
 
       {star && (
         <section className="news-page__more">
