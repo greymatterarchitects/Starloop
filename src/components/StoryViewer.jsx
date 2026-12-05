@@ -88,7 +88,7 @@ function StoryViewer({ star, onClose }) {
         <header className="story__head">
           <Avatar src={star.image} name={star.name} size={40} className="ring-white" />
           <div>
-            <b>{star.fullName || star.name} <Verified size={15} /></b>
+            <b>{star.fullName || star.name}</b>
             <small>{item ? `${item.source} · ${timeAgo(item.publishedAt)}` : loading ? 'Loading live stories…' : 'No recent stories'}</small>
           </div>
           <button className={`story__follow ${following ? 'is-on' : ''}`} onClick={toggleFollow}>{following ? 'Following' : 'Follow'}</button>

@@ -67,7 +67,7 @@ export default function StarClub() {
   const openComposer = () => act(async () => { setComposerKind('post'); setComposer(true); });
 
   const rating = s ? Math.max(1, Math.min(5, Math.round(s.score / 2))) : 0;
-  const handle = s ? `@${s.name.replace(/[^A-Za-z0-9]/g, '')}` : '';
+  const handle = s ? `${s.name} Fan Club` : '';
   const fanPosts = club?.posts || [];
   const starCard = s ? { id: s.id, name: s.name, fullName: s.fullName, image: s.image, industry: s.industry, role: s.role } : null;
   // Backup to the server's de-duplication: one card per link and per headline.
@@ -95,7 +95,7 @@ export default function StarClub() {
           <div>{!club ? <><b>–</b><small>{t('Club members')}</small></> : club.members ? <><b>{compact(club.members)}</b><small>{t('Club members')}</small></> : <><b>🎟️</b><small>{t('Be the first member')}</small></>}</div>
         </div>
         <RatingTicket star={s} club={club} />
-        <h1 className="club-handle">{s ? <>{handle} <Verified size={16} /></> : <Skel w={120} h={16} />}</h1>
+        <h1 className="club-handle">{s ? <>{handle}</> : <Skel w={120} h={16} />}</h1>
         {s && <p className="club-role">{s.role} · {s.industryLabel}</p>}
         {club?.champion && <p className="champion"><Trophy size={13} /> Battle champion · beat {club.champion.against} last week</p>}
         <p className="club-bio">{s ? s.bio || s.description : <Skel h={30} />}</p>

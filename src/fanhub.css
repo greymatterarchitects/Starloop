@@ -376,3 +376,15 @@
 .auth__method button.is-on { background: rgba(124, 92, 255, 0.12); border-color: rgba(124, 92, 255, 0.55); opacity: 1; }
 .auth__hint { display: block; margin-top: 5px; font: 500 11.5px var(--sans); opacity: 0.7; }
 .auth__hint .auth__link { display: inline; padding: 0; margin: 0; }
+.delete-acct__open { display: flex; align-items: center; gap: 6px; margin: 14px auto 4px; background: none; border: 0; color: #c0392b; font: 600 13px var(--sans); opacity: 0.85; cursor: pointer; }
+.delete-acct { display: grid; gap: 8px; margin: 12px 0; border: 1px solid rgba(192, 57, 43, 0.35); }
+.delete-acct > b { display: flex; align-items: center; gap: 6px; color: #c0392b; }
+.delete-acct p { margin: 0; font-size: 13px; line-height: 1.45; opacity: 0.85; }
+.delete-acct input { padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(0, 0, 0, 0.15); font: 500 14px var(--sans); background: #fff; }
+.delete-acct em { color: #c0392b; font: 600 12.5px var(--sans); font-style: normal; }
+.delete-acct__row { display: flex; gap: 8px; justify-content: flex-end; }
+.delete-acct__go { background: #c0392b !important; color: #fff !important; border-color: #c0392b !important; }
+.delete-acct__go:disabled { opacity: 0.5; }
+.auth__adult { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 2px 4px; font: 600 13.5px var(--sans); cursor: pointer; }
+.auth__adult input { width: 18px; height: 18px; accent-color: #7c5cff; }
+.auth__adult em { flex-basis: 100%; color: #c0392b; font: 600 12px var(--sans); font-style: normal; }

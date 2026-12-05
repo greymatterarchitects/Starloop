@@ -350,6 +350,7 @@ fanRouter.post('/auth/signup', route(async (req) => {
   need(/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email), 'Enter a valid email');
   need(!DISPOSABLE.has(email.split('@')[1]), 'Please use your regular email, not a temporary one');
   need(name.length >= 2, 'Pick a display name (2+ characters)');
+  need(req.body?.adult === true, 'You must be 18 or older to join');
   const problem = passwordProblem(pw, email, name);
   need(!problem, problem);
   need(!Object.values(db.users).some((u) => u.email === email), 'An account with this email already exists. Log in instead', 409);
@@ -404,6 +405,7 @@ fanRouter.post('/auth/phone', route(async (req) => {
   if (!u) {
     const name = clean(req.body?.name, 30);
     if (name.length < 2) return { needName: true }; // new number: ask for a display name, then call again
+    need(req.body?.adult === true, 'You must be 18 or older to join');
     await limit(`signup:${ipOf(req)}`, 10, 3600, 'Too many new accounts from this network. Try again in an hour');
     const id = newId(), ref = clean(req.body?.ref, 20);
     u = db.users[id] = { id, email: null, phone, verified: true, name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null, net: netOf(req) };
@@ -555,7 +557,7 @@ fanRouter.post('/auth/logout', route((req) => {
   return { ok: true };
 }));
 
-fanRouter.get('/me', route((req) => { const u = db.users[authed(req)]; return { ...publicUser(u), verified: !!u.verified, mailReady: mailReady() }; }));
+fanRouter.get('/me', route((req) => { const u = db.users[authed(req)]; return { ...publicUser(u), verified: !!u.verified, mailReady: mailReady(), hasPassword: !!u.pass, phone: u.phone ? `•••• ${u.phone.slice(-4)}` : null }; }));
 
 fanRouter.post('/me', route((req) => {
   const u = db.users[authed(req)];
@@ -1287,14 +1289,14 @@ fanRouter.get('/dm-contacts', route((req) => {
    db.starOnce[key] = 1   makes each award happen once (per post, per day, per battle...)
    db.redeems = [{ id, uid, upi, stars, rupees, status: 'pending'|'paid'|'rejected', at, doneAt }]
    Redemptions are paid by hand by an admin (emails in STARLOOP_ADMINS) from their own UPI app. */
-const STARS = { checkin: 2, vote: 3, comment: 3, post: 5, share: 5, prediction: 10, quiz: 10, streak: 20, referFirst: 100, referNext: 50 };
+const STARS = { checkin: 2, vote: 3, comment: 3, post: 5, share: 5, prediction: 10, quiz: 10, streak: 20, referFirst: 300, refer2: 200, refer3: 100, referNext: 50 };
 const STARS_DAILY_LIMIT = { post: 3, share: 5, comment: 10 }; // anti-farming: Stars count for this many per day
 const REDEEM = {
   stars: Number(process.env.STARLOOP_REDEEM_STARS) || 1000,
   rupees: Number(process.env.STARLOOP_REDEEM_RUPEES) || 100,
   until: process.env.STARLOOP_REDEEM_UNTIL || '2027-01-31', // limited-time offer: last day redemptions are accepted (IST)
 };
-const STAR_LABEL = { checkin: 'Daily check-in', vote: 'Voted in Star vs Star', comment: 'First comment on a post', post: 'Posted', share: 'Shared', prediction: 'Correct prediction', quiz: 'Perfect quiz', streak: '7-day streak bonus', referFirst: 'First friend joined', referNext: 'Friend joined', redeem: 'Redeemed', refund: 'Redemption refunded' };
+const STAR_LABEL = { checkin: 'Daily check-in', vote: 'Voted in Star vs Star', comment: 'First comment on a post', post: 'Posted', share: 'Shared', prediction: 'Correct prediction', quiz: 'Perfect quiz', streak: '7-day streak bonus', referFirst: 'First friend joined', refer2: '2nd friend joined', refer3: '3rd friend joined', referNext: 'Friend joined', redeem: 'Redeemed', refund: 'Redemption refunded' };
 const wallet = (uid) => ((db.wallets ||= {})[uid] ||= { balance: 0, ledger: [], streak: 0, lastCheckin: null });
 const redeemOpen = () => todayIST() <= REDEEM.until;
 
@@ -1320,7 +1322,7 @@ function award(uid, kind, ref, note) {
   addStars(uid, kind, STARS[kind], note);
   return STARS[kind];
 }
-/** Pays the inviter once the invited friend becomes an active fan: 100 Stars for the first, 50 after. */
+/** Pays the inviter once the invited friend becomes an active fan: 300 Stars for the 1st friend, 200 for the 2nd, 100 for the 3rd, then 50 each. */
 function settleReferral(uid) {
   const u = db.users[uid];
   if (!u?.invitedBy || u.referralPaid || !db.users[u.invitedBy] || !isActiveFan(uid)) return;
@@ -1333,7 +1335,7 @@ function settleReferral(uid) {
   u.referralPaid = now();
   const inviter = u.invitedBy;
   const paidBefore = Object.values(db.users).filter((x) => x.invitedBy === inviter && x.referralPaid && x.id !== uid).length;
-  const kind = paidBefore ? 'referNext' : 'referFirst';
+  const kind = ['referFirst', 'refer2', 'refer3'][paidBefore] || 'referNext';
   const paid = paidBefore + 1;
   db.users[inviter].tier = TIERS.reduce((name, [min, label]) => (paid >= min && min > 0 ? label : name), null);
   addStars(inviter, kind, STARS[kind], u.name);
@@ -1625,3 +1627,37 @@ fanRouter.post('/video/upload', async (req, res) => {
   }
 });
 
+
+// ----- delete my account (privacy law: fans can erase their data) -----
+// Removes the account, sign-ins, posts, comments, follows, club memberships, messages, Stars and alerts.
+// Email accounts confirm with their password; mobile accounts are already signed in with a verified number.
+fanRouter.post('/me/delete', route(async (req) => {
+  const uid = authed(req), u = db.users[uid];
+  await limit(`delete:${uid}`, 5, 3600, 'Too many attempts. Try again in an hour');
+  if (u.pass) need(checkPassword(String(req.body?.password || '').slice(0, 200), u.pass), 'Wrong password', 401);
+  const gone = (x) => x === uid || x?.id === uid;
+  for (const [k, s] of Object.entries(db.sessions)) if (s.userId === uid) delete db.sessions[k];
+  db.posts = db.posts.filter((p) => p.userId !== uid);
+  for (const p of db.posts) {
+    p.comments = (p.comments || []).filter((c) => c.userId !== uid);
+    if (Array.isArray(p.likes)) p.likes = p.likes.filter((x) => !gone(x));
+    if (Array.isArray(p.artVotes)) p.artVotes = p.artVotes.filter((x) => !gone(x));
+    if (Array.isArray(p.backers)) p.backers = p.backers.filter((x) => !gone(x));
+  }
+  for (const c of Object.values(db.clubs)) c.members = (c.members || []).filter((x) => !gone(x));
+  for (const k of Object.keys(db.starFollows)) db.starFollows[k] = db.starFollows[k].filter((x) => !gone(x));
+  delete db.fanFollows[uid];
+  for (const k of Object.keys(db.fanFollows)) db.fanFollows[k] = db.fanFollows[k].filter((x) => x !== uid);
+  for (const [k, c] of Object.entries(db.dms || {})) if (c.members?.includes(uid)) delete db.dms[k];
+  for (const c of Object.values(db.checkins)) delete c.fans?.[uid];
+  for (const c of Object.values(db.campaigns || {})) delete c.entries?.[uid];
+  for (const v of Object.values(db.cityVotes || {})) delete v[uid];
+  db.notifications = db.notifications.filter((n) => n.userId !== uid && n.actorId !== uid);
+  for (const r of db.redeems || []) if (r.uid === uid && r.status === 'pending') { r.status = 'rejected'; r.doneAt = now(); r.note = 'Account deleted'; }
+  delete db.wallets?.[uid]; delete db.blocks?.[uid]; delete db.bestRank?.[uid];
+  for (const x of Object.values(db.users)) if (x.invitedBy === uid) x.invitedBy = null;
+  delete db.users[uid];
+  scoreMemo?.clear?.();
+  save();
+  return { ok: true };
+}));

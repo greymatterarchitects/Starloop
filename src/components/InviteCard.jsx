@@ -26,7 +26,7 @@ export default function InviteCard({ fan }) {
         {LADDER.map(([tier, n]) => <span key={tier} className={data.active >= n ? 'is-on' : ''}>{t(tier.replace(' Fan', ''))}<small>{n}</small></span>)}
       </div>
       <span className="bday__bar"><i style={{ width: `${pct}%` }} /></span>
-      <p className="invite__stars">⭐ {t('+100 Stars for your first friend, +50 for every friend after')}</p>
+      <p className="invite__stars">⭐ {t('+300 Stars for your 1st friend, +200 for the 2nd, +100 for the 3rd, +50 for every friend after')}</p>
       <small className="invite__note">
         {data.next ? t('{n} more active friends to reach {tier}', { n: data.next.need, tier: t(data.next.tier) }) : t('Top tier reached!')}
         {data.invited > data.active ? ` · ${t('{n} joined but not active yet', { n: data.invited - data.active })}` : ''}

@@ -52,7 +52,7 @@ export default function NewsPage() {
       {star && (
         <Link to={`/star/${enc(star.id)}`} className="news-page__star">
           <Avatar src={star.image} name={star.name} size={34} />
-          <span><b>{star.fullName || star.name} <Verified size={13} /></b><small>Open fan club</small></span>
+          <span><b>{star.fullName || star.name}</b><small>Open fan club</small></span>
         </Link>
       )}
       {item.summary ? <p className="news-page__summary">{item.summary}</p> : <p className="news-page__summary news-page__summary--none">Only the headline is available for this story.</p>}

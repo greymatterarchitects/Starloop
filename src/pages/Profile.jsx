@@ -12,6 +12,7 @@ import AccountSecurity from '../components/AccountSecurity.jsx';
 import FanHub from '../components/FanHub.jsx';
 import CreatorCard from '../components/CreatorCard.jsx';
 import InstallPrompt from '../components/InstallPrompt.jsx';
+import DeleteAccount from '../components/DeleteAccount.jsx';
 import { LANGS, setLang, useT } from '../i18n.js';
 
 export default function Profile() {
@@ -66,6 +67,7 @@ export default function Profile() {
       <CreatorCard fan={fan} />
       <InstallPrompt compact />
       <AccountSecurity fan={fan} />
+      {fan.registered && <DeleteAccount acct={acct} />}
       <p className="legal__links" style={{ textAlign: 'center' }}><Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link></p>
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
 

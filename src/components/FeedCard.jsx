@@ -61,7 +61,6 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
         <button className="apost__author" onClick={(e) => { e.preventDefault(); e.stopPropagation(); nav(`/star/${enc(s.id)}`); }}>
           <Avatar src={s.image} name={s.name} size={26} />
           <span>{s.fullName || s.name}</span>
-          <Verified size={14} />
           <span role="button" tabIndex={0} className={`follow-btn ${following ? 'is-on' : ''}`} onClick={follow}>{following ? 'Following' : 'Follow'}</span>
         </button>
         <span className="apost__pill">

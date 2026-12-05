@@ -36,6 +36,7 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
+  const [adult, setAdult] = useState(false);
   const [website, setWebsite] = useState(''); // hidden trap field: people never fill it, bots do
   const [phoneOn, setPhoneOn] = useState(false); // mobile sign-in is offered once Firebase is set up
   const [method, setMethod] = useState('email');
@@ -50,18 +51,19 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
   const problems = {
     name: signup && name.trim().length < 2 ? 'Pick a display name (2+ characters)' : '',
     email: !EMAIL_RE.test(email.trim()) ? 'Enter a valid email' : '',
+    adult: signup && !adult ? 'You must be 18 or older to join' : '',
     password: signup ? (!st.ok ? 'Choose a stronger password' : '') : (!password ? 'Enter your password' : ''),
   };
-  const valid = !problems.name && !problems.email && !problems.password;
+  const valid = !problems.name && !problems.email && !problems.password && !problems.adult;
   const showProblem = (k) => touched[k] && problems[k];
 
   const submit = async (e) => {
     e.preventDefault();
-    setTouched({ name: true, email: true, password: true });
+    setTouched({ name: true, email: true, password: true, adult: true });
     if (!valid || busy) return;
     setErr(''); setBusy(true);
     try {
-      if (signup) await fan.signup(email.trim(), password, name.trim(), { elapsed: Date.now() - openedAt.current, website });
+      if (signup) await fan.signup(email.trim(), password, name.trim(), { elapsed: Date.now() - openedAt.current, website, adult: true });
       else await fan.login(email.trim(), password);
       onDone?.();
     } catch (x) {
@@ -132,6 +134,13 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
           </div>
         )}
 
+        {signup && (
+          <label className={`auth__adult ${showProblem('adult') ? 'is-bad' : ''}`}>
+            <input type="checkbox" checked={adult} onChange={(e) => { setAdult(e.target.checked); setTouched((t) => ({ ...t, adult: true })); }} />
+            <span>I’m 18 or older</span>
+            {showProblem('adult') && <em>{problems.adult}</em>}
+          </label>
+        )}
         {!signup && (
           <button type="button" className="auth__link" onClick={() => setForgot((v) => !v)}>Forgot password?</button>
         )}

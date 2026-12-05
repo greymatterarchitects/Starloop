@@ -20,6 +20,7 @@ export default function PhoneSignIn({ fan, onDone }) {
   const [num, setNum] = useState('');
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
+  const [adult, setAdult] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
@@ -52,7 +53,8 @@ export default function PhoneSignIn({ fan, onDone }) {
 
   const finish = () => run(async () => {
     if (name.trim().length < 2) throw new Error('Pick a display name (2+ characters)');
-    await fan.phoneLogin(idToken.current, name.trim());
+    if (!adult) throw new Error('You must be 18 or older to join');
+    await fan.phoneLogin(idToken.current, name.trim(), true);
     onDone?.();
   });
 
@@ -84,6 +86,12 @@ export default function PhoneSignIn({ fan, onDone }) {
           <div className="auth__input"><User size={16} /><input value={name} onChange={(e) => setName(e.target.value)} placeholder="How fans will see you" maxLength={30} autoComplete="nickname" autoFocus /></div>
         </label>
       )}
+      {step === 'name' && (
+        <label className="auth__adult">
+          <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} />
+          <span>I’m 18 or older</span>
+        </label>
+      )}
       <div ref={box} />
       {err && <p className="auth__error" role="alert"><AlertCircle size={15} /> {err}</p>}
       <button type="button" className="club-btn club-btn--primary auth__submit" onClick={go} disabled={busy}>
@@ -98,6 +106,7 @@ function nice(x) {
   if (c.includes('invalid-verification-code')) return 'Wrong code. Check the SMS and try again';
   if (c.includes('code-expired')) return 'That code has expired. Send a new one';
   if (c.includes('too-many-requests') || c.includes('quota')) return 'Too many tries. Please wait a while and try again';
+  if (c.includes('operation-not-allowed') || c.includes('billing-not-enabled')) return 'Mobile sign-in isn’t available for this number yet. Please use Email for now';
   if (c.includes('invalid-phone-number')) return 'Enter a valid mobile number';
   return x?.message?.replace(/^Firebase: /, '') || 'Something went wrong. Please try again';
 }

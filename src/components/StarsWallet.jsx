@@ -7,7 +7,7 @@ const EARN_ROWS = [
   ['checkin', 'Daily check-in'], ['vote', 'Vote in Star vs Star'], ['comment', 'First comment on a post'],
   ['post', 'Post in a fan club'], ['share', 'Share a card'],
   ['streak', '7-day check-in streak'],
-  ['referFirst', 'First friend you invite'], ['referNext', 'Every friend after that'],
+  ['referFirst', '1st friend you invite'], ['refer2', '2nd friend you invite'], ['refer3', '3rd friend you invite'], ['referNext', 'Every friend after that'],
 ];
 const daysLeft = (until) => Math.max(0, Math.ceil((new Date(`${until}T23:59:59+05:30`) - Date.now()) / 864e5));
 

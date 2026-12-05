@@ -82,8 +82,8 @@ export function useFan() {
     setSession({ token: r.token, user: r.user });
   }, []);
   // Mobile + OTP: idToken comes from Firebase after the fan types the SMS code. Returns { needName } for a new number.
-  const phoneLogin = useCallback(async (idToken, name) => {
-    const r = await fanPost('/api/fans/auth/phone', { idToken, name, ref: localStorage.getItem('starloop:ref') || undefined });
+  const phoneLogin = useCallback(async (idToken, name, adult) => {
+    const r = await fanPost('/api/fans/auth/phone', { idToken, name, adult, ref: localStorage.getItem('starloop:ref') || undefined });
     if (r.needName) return r;
     localStorage.removeItem('starloop:ref');
     setSession({ token: r.token, user: r.user });
@@ -126,3 +126,6 @@ export function readImage(file, max = 1280) {
 
 /** Signs this browser in with a token from the server (used after a password reset). */
 export function startSession(r) { setSession({ token: r.token, user: r.user }); }
+
+/** After the account is deleted on the server: forget the sign-in on this browser. */
+export function endSession() { setSession(null); }
