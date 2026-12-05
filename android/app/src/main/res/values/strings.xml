@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">StarLoop</string>
+    <string name="title_activity_main">StarLoop</string>
+    <string name="package_name">com.neoverselabs.starloop</string>
+    <string name="custom_url_scheme">com.neoverselabs.starloop</string>
+</resources>

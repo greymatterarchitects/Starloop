@@ -134,13 +134,13 @@ function SocialKit() {
   useEffect(() => { fetch('/api/fans/leaders').then((r) => r.json()).then(setD).catch(() => {}); fetch('/api/fans/digest?industry=all').then((r) => r.json()).then((x) => setD((o) => ({ ...(o || {}), digest: x }))).catch(() => {}); }, []);
   if (!d) return null;
   const kits = [
-    d.fans?.length && { id: 'top', label: 'Top fans of all time', caption: `🏆 StarLoop's top fans right now! Are you on the board? Join free 👉 ${location.origin}/leaders #StarLoop #FanClub`,
+    d.fans?.length && { id: 'top', label: 'Top fans of all time', caption: `🏆 StarLoop's top fans right now! Are you on the board? Join free 👉 ${SITE_ORIGIN}/leaders #StarLoop #FanClub`,
       spec: { title: 'StarLoop top fans', list: d.fans.slice(0, 5).map((p) => ({ name: p.user.name, image: p.user.avatar, sub: p.top ? `${p.top.starName} fan` : 'Superfan', value: String(p.points) })), sub: 'Can you make the board?', footer: 'Join StarLoop' } },
-    d.week?.length && { id: 'week', label: 'Fans of the week', caption: `🔥 Fans of the week on StarLoop! Post, vote and climb 👉 ${location.origin}/leaders #StarLoop`,
+    d.week?.length && { id: 'week', label: 'Fans of the week', caption: `🔥 Fans of the week on StarLoop! Post, vote and climb 👉 ${SITE_ORIGIN}/leaders #StarLoop`,
       spec: { title: 'Fans of the week', list: d.week.slice(0, 5).map((p) => ({ name: p.user.name, image: p.user.avatar, sub: 'this week', value: `+${p.points}` })), sub: 'New week starts Monday', footer: 'Join StarLoop' } },
-    d.wars?.[0] && { id: 'war', label: 'Biggest club war', caption: `⚔️ ${d.wars[0].a.name} fans vs ${d.wars[0].b.name} fans — who wins this week? Pick your side 👉 ${location.origin}/leaders #StarLoop`,
+    d.wars?.[0] && { id: 'war', label: 'Biggest club war', caption: `⚔️ ${d.wars[0].a.name} fans vs ${d.wars[0].b.name} fans — who wins this week? Pick your side 👉 ${SITE_ORIGIN}/leaders #StarLoop`,
       spec: { eyebrow: 'Club war', image: d.wars[0].a.image, image2: d.wars[0].b.image, title: `${d.wars[0].a.name} vs ${d.wars[0].b.name}`, sub: `${d.wars[0].a.score} – ${d.wars[0].b.score} · ends Sunday`, footer: 'Pick your side on StarLoop' } },
-    d.digest?.starOfDay && { id: 'sotd', label: 'Star of the day', caption: `⭐ Star of the day: ${d.digest.starOfDay.name}! Join the fan club 👉 ${location.origin}/star/${encodeURIComponent(d.digest.starOfDay.id)} #StarLoop`,
+    d.digest?.starOfDay && { id: 'sotd', label: 'Star of the day', caption: `⭐ Star of the day: ${d.digest.starOfDay.name}! Join the fan club 👉 ${SITE_ORIGIN}/star/${encodeURIComponent(d.digest.starOfDay.id)} #StarLoop`,
       spec: { eyebrow: 'Star of the day', image: d.digest.starOfDay.imageOriginal, title: d.digest.starOfDay.name, sub: d.digest.starOfDay.description, footer: 'Follow on StarLoop' } },
   ].filter(Boolean);
   const make = async (k) => { setBusy(k.id); const { drawCard, downloadBlob } = await import('../share.js'); downloadBlob(await drawCard(k.spec), `starloop-${k.id}.png`); setBusy(''); };

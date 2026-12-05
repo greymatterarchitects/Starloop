@@ -33,10 +33,10 @@ export default function FanHub({ fan }) {
   const pct = Math.min(100, Math.round(((s.points - s.levelFrom) / Math.max(1, s.levelTo - s.levelFrom)) * 100));
   const top = s.clubs[0];
   const cards = [
-    { id: 'id', icon: IdCard, label: t('Fan ID card'), make: () => idCard(s), text: `My StarLoop Fan ID · Level ${s.level}`, url: `${location.origin}/fan/${s.id}` },
-    { id: 'cert', icon: ScrollText, label: t('Fan since certificate'), make: () => certificateCard(s), text: `Proud StarLoop fan No. ${s.memberNo}`, url: `${location.origin}/fan/${s.id}` },
-    top && { id: 'pct', icon: Trophy, label: t('Top {n}% fan', { n: top.pct }), make: () => topPctCard(s, top), text: `I'm in the top ${top.pct}% of ${top.starName} fans on StarLoop!`, url: `${location.origin}/star/${encodeURIComponent(top.starId)}` },
-    { id: 'lv', icon: Zap, label: t('Level {n} card', { n: s.level }), make: () => levelCard(s), text: `I just hit fan level ${s.level} on StarLoop`, url: `${location.origin}/fan/${s.id}` },
+    { id: 'id', icon: IdCard, label: t('Fan ID card'), make: () => idCard(s), text: `My StarLoop Fan ID · Level ${s.level}`, url: `${SITE_ORIGIN}/fan/${s.id}` },
+    { id: 'cert', icon: ScrollText, label: t('Fan since certificate'), make: () => certificateCard(s), text: `Proud StarLoop fan No. ${s.memberNo}`, url: `${SITE_ORIGIN}/fan/${s.id}` },
+    top && { id: 'pct', icon: Trophy, label: t('Top {n}% fan', { n: top.pct }), make: () => topPctCard(s, top), text: `I'm in the top ${top.pct}% of ${top.starName} fans on StarLoop!`, url: `${SITE_ORIGIN}/star/${encodeURIComponent(top.starId)}` },
+    { id: 'lv', icon: Zap, label: t('Level {n} card', { n: s.level }), make: () => levelCard(s), text: `I just hit fan level ${s.level} on StarLoop`, url: `${SITE_ORIGIN}/fan/${s.id}` },
   ].filter(Boolean);
   const done = s.achievements.filter((a) => a.done).length;
   const shownAch = allAch ? s.achievements : [...s.achievements].sort((a, b) => (b.done - a.done) || (b.have / b.goal - a.have / a.goal)).slice(0, 6);

@@ -82,7 +82,7 @@ export default function Leaders() {
         ))}</ol>
       ) : <p className="zone__empty">{t('No squads yet. Create one from any star’s Fan zone.')}</p>)}
 
-      {card && <CardSheet title={t('Top fans')} onClose={() => setCard(false)} text="Top fans on StarLoop this week" url={`${location.origin}/leaders`}
+      {card && <CardSheet title={t('Top fans')} onClose={() => setCard(false)} text="Top fans on StarLoop this week" url={`${SITE_ORIGIN}/leaders`}
         make={() => drawCard({ title: 'StarLoop top fans', list: (d.fans || []).slice(0, 5).map((p) => ({ name: p.user.name, image: p.user.avatar, sub: p.top ? `${p.top.starName} fan · LV ${p.level}` : `LV ${p.level}`, value: String(p.points) })), sub: 'Can you make the board?', footer: 'Join StarLoop' })} />}
       <BottomNavHome />
     </div>

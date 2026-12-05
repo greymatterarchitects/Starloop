@@ -398,16 +398,74 @@ fanRouter.get('/auth/phone/config', route(() => phoneReady()
   ? { ready: true, apiKey: process.env.FIREBASE_API_KEY, projectId: process.env.FIREBASE_PROJECT_ID, authDomain: process.env.FIREBASE_AUTH_DOMAIN || `${process.env.FIREBASE_PROJECT_ID}.firebaseapp.com` }
   : { ready: false }));
 
-fanRouter.post('/auth/phone', route(async (req) => {
-  need(phoneReady(), 'Mobile sign-in isn’t available yet', 503);
-  await limit(`phone:ip:${ipOf(req)}`, 30, 3600, 'Too many attempts. Try again in an hour');
-  const idToken = String(req.body?.idToken || '').slice(0, 4000);
-  need(idToken, 'Verify your number first');
-  // Google checks the token belongs to our Firebase project and tells us the verified number.
+/** Asks Google which Firebase user an ID token belongs to (checks it was issued for our project). */
+async function firebaseUser(raw) {
+  const idToken = String(raw || '').slice(0, 4000);
+  need(idToken, 'Verify first', 400);
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(process.env.FIREBASE_API_KEY)}`,
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) }).catch(() => null);
   const info = r?.ok ? await r.json().catch(() => null) : null;
-  const phone = info?.users?.[0]?.phoneNumber;
+  return info?.users?.[0] || null;
+}
+
+// Continue with Google: Firebase signs the fan in with Google; we match or create the account by email.
+fanRouter.post('/auth/google', route(async (req) => {
+  need(phoneReady(), 'Google sign-in isn’t available yet', 503);
+  await limit(`google:ip:${ipOf(req)}`, 30, 3600, 'Too many attempts. Try again in an hour');
+  const fb = await firebaseUser(req.body?.idToken);
+  const email = String(fb?.email || '').toLowerCase();
+  need(email && fb.emailVerified !== false && (fb.providerUserInfo || []).some((p) => p.providerId === 'google.com'), 'Google sign-in failed. Please try again', 401);
+  let u = Object.values(db.users).find((x) => x.email === email);
+  if (!u) {
+    const name = clean(req.body?.name || fb.displayName, 30);
+    if (name.length < 2 || nameProblem(name) || req.body?.adult !== true) return { needName: true, suggested: clean(fb.displayName, 30) };
+    await limit(`signup:${ipOf(req)}`, 10, 3600, 'Too many new accounts from this network. Try again in an hour');
+    const id = newId(), ref = clean(req.body?.ref, 20);
+    u = db.users[id] = { id, email, verified: true, name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null, net: netOf(req) };
+    if (db.users[ref]) notify(ref, 'invite', `${name} joined StarLoop from your invite`, `/fan/${id}`, id);
+  }
+  need(!u.banned, 'This account has been suspended for breaking the rules', 403);
+  u.verified = true;
+  const token = newSession(u.id);
+  save();
+  return { token, user: publicUser(u) };
+}));
+
+// Forgot password, by mobile OTP: the verified number picks the account, then a new password is set.
+fanRouter.post('/auth/phone/reset', route(async (req) => {
+  need(phoneReady(), 'Mobile verification isn’t available yet', 503);
+  await limit(`reset:ip:${ipOf(req)}`, 20, 3600, 'Too many attempts. Try again in an hour');
+  const phone = (await firebaseUser(req.body?.idToken))?.phoneNumber;
+  need(/^\+\d{8,15}$/.test(phone || ''), 'That code has expired. Please try again', 401);
+  const u = Object.values(db.users).find((x) => x.phone === phone);
+  need(u, 'No account uses this number. Add your number in Profile → Account & security first, or sign in with OTP to create one', 404);
+  need(!u.banned, 'This account has been suspended for breaking the rules', 403);
+  const pw = String(req.body?.password || '').slice(0, 200);
+  const problem = passwordProblem(pw, u.email, u.name);
+  need(!problem, problem);
+  u.pass = hashPassword(pw);
+  for (const [k, s] of Object.entries(db.sessions)) if (s.userId === u.id) delete db.sessions[k];
+  const token = newSession(u.id);
+  save();
+  return { token, user: publicUser(u) };
+}));
+
+// Add / change the mobile number on a signed-in account (so OTP sign-in and OTP password reset work for it).
+fanRouter.post('/me/phone', route(async (req) => {
+  const uid = authed(req);
+  need(phoneReady(), 'Mobile verification isn’t available yet', 503);
+  const phone = (await firebaseUser(req.body?.idToken))?.phoneNumber;
+  need(/^\+\d{8,15}$/.test(phone || ''), 'That code has expired. Please try again', 401);
+  need(!Object.values(db.users).some((x) => x.phone === phone && x.id !== uid), 'This number is already used by another account', 409);
+  db.users[uid].phone = phone;
+  save();
+  return { ok: true, phone: `•••• ${phone.slice(-4)}` };
+}));
+
+fanRouter.post('/auth/phone', route(async (req) => {
+  need(phoneReady(), 'Mobile sign-in isn’t available yet', 503);
+  await limit(`phone:ip:${ipOf(req)}`, 30, 3600, 'Too many attempts. Try again in an hour');
+  const phone = (await firebaseUser(req.body?.idToken))?.phoneNumber;
   need(/^\+\d{8,15}$/.test(phone || ''), 'That code has expired. Please try again', 401);
   let u = Object.values(db.users).find((x) => x.phone === phone);
   if (!u) {

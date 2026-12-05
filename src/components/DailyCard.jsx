@@ -62,7 +62,7 @@ export default function DailyCard({ industry }) {
         </div>
       )}
       <Link to="/leaders" className="daily__leaders"><Trophy size={15} /> {t('Leaderboards: top fans, club wars, cities')} <ChevronRight size={14} /></Link>
-      {card && s && <CardSheet title={t('Star of the day')} onClose={() => setCard(false)} text={`Today's StarLoop star of the day: ${s.name} ⭐`} url={`${location.origin}/star/${encodeURIComponent(s.id)}`}
+      {card && s && <CardSheet title={t('Star of the day')} onClose={() => setCard(false)} text={`Today's StarLoop star of the day: ${s.name} ⭐`} url={`${SITE_ORIGIN}/star/${encodeURIComponent(s.id)}`}
         make={() => drawCard({ eyebrow: 'Star of the day', image: s.imageOriginal || s.image, title: s.name, sub: s.description || new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long' }), footer: 'Follow on StarLoop' })} />}
     </section>
   );

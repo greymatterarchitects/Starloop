@@ -428,3 +428,8 @@
 /* Bigger touch areas for small icon buttons (at least ~32px) */
 .msg__del, .fcomment__del { min-width: 32px; min-height: 32px; display: inline-grid; place-items: center; }
 .apost__pill button { min-width: 34px; min-height: 32px; }
+.auth__google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 11px 14px; margin: 6px 0 2px; border-radius: 99px; border: 1px solid rgba(42, 13, 31, 0.16); background: #fff; font: 600 14.5px var(--sans); color: #1f1f1f; cursor: pointer; }
+.auth__google:disabled { opacity: 0.6; }
+.auth__or { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; color: rgba(42, 13, 31, 0.5); font: 500 12px var(--sans); }
+.auth__or::before, .auth__or::after { content: ''; flex: 1; height: 1px; background: rgba(42, 13, 31, 0.12); }
+.auth__reset { display: grid; gap: 8px; }

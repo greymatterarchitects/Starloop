@@ -35,7 +35,7 @@ export default function LevelWatcher() {
   }, [pathname, fan.id]);
 
   if (!up) return null;
-  if (sharing) return <CardSheet title={t('Level {n} card', { n: up.level })} make={() => levelCard(up)} text={`I just hit fan level ${up.level} on StarLoop`} url={`${location.origin}/fan/${up.id}`} filename="starloop-level.png" onClose={() => { setSharing(false); setUp(null); }} />;
+  if (sharing) return <CardSheet title={t('Level {n} card', { n: up.level })} make={() => levelCard(up)} text={`I just hit fan level ${up.level} on StarLoop`} url={`${SITE_ORIGIN}/fan/${up.id}`} filename="starloop-level.png" onClose={() => { setSharing(false); setUp(null); }} />;
   return createPortal(
     <div className="sheet sheet--center" onClick={() => setUp(null)}>
       <div className="levelup" onClick={(e) => e.stopPropagation()}>

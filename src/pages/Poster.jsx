@@ -23,9 +23,9 @@ export default function Poster() {
 
   const spec = () => {
     const ref = fan.id ? `?ref=${fan.id}` : '';
-    if (kind === 'college') return { heading: `${place || 'Our college'} fans, unite!`, sub: star ? `Rank our college in ${star.name}'s fan club` : 'Put our college on the StarLoop board', image: star?.image, link: star ? `${location.origin}/star/${encodeURIComponent(star.id)}${ref}` : `${location.origin}/${ref}`, note: 'Add your college in the Fan zone · Free' };
-    if (kind === 'theatre') return { heading: star ? `${star.name} fans: check in here!` : 'Movie fans: check in here!', sub: `${place ? `${place} · ` : ''}Join the FDFS gang and rate the film`, image: star?.image, link: star ? `${location.origin}/star/${encodeURIComponent(star.id)}${ref}` : `${location.origin}/${ref}`, note: 'Theatre check-in · Watch party · Ratings' };
-    return { heading: 'Join me on StarLoop', sub: 'Fan clubs, Star vs Star battles and Stars rewards', image: star?.image, link: `${location.origin}/${ref}`, note: fan.registered ? `Invited by ${fan.me.name}` : 'Free · Join in seconds' };
+    if (kind === 'college') return { heading: `${place || 'Our college'} fans, unite!`, sub: star ? `Rank our college in ${star.name}'s fan club` : 'Put our college on the StarLoop board', image: star?.image, link: star ? `${SITE_ORIGIN}/star/${encodeURIComponent(star.id)}${ref}` : `${SITE_ORIGIN}/${ref}`, note: 'Add your college in the Fan zone · Free' };
+    if (kind === 'theatre') return { heading: star ? `${star.name} fans: check in here!` : 'Movie fans: check in here!', sub: `${place ? `${place} · ` : ''}Join the FDFS gang and rate the film`, image: star?.image, link: star ? `${SITE_ORIGIN}/star/${encodeURIComponent(star.id)}${ref}` : `${SITE_ORIGIN}/${ref}`, note: 'Theatre check-in · Watch party · Ratings' };
+    return { heading: 'Join me on StarLoop', sub: 'Fan clubs, Star vs Star battles and Stars rewards', image: star?.image, link: `${SITE_ORIGIN}/${ref}`, note: fan.registered ? `Invited by ${fan.me.name}` : 'Free · Join in seconds' };
   };
   useEffect(() => {
     let alive = true, u;

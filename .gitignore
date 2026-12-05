@@ -3,3 +3,21 @@ node_modules/
 dist/
 .env
 *.log
+
+# Android app: build output, signed files and machine paths stay local (the signing key lives outside the repo)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+dist-android/
+*.jks
+*.keystore
+
+# Android app: signing secrets and build output
+android/keystore.properties
+android/app/release/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+mobile/

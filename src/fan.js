@@ -29,7 +29,7 @@ function setSession(s) {
 export function withBy(url) {
   const id = session?.user?.id;
   if (!id) return url;
-  try { const u = new URL(url, location.origin); u.searchParams.set('sb', id); return u.toString(); } catch { return url; }
+  try { const u = new URL(url, SITE_ORIGIN); u.searchParams.set('sb', id); return u.toString(); } catch { return url; }
 }
 if (session?.token) fetch('/api/fans/me', { headers: { Authorization: `Bearer ${session.token}` } }).then((r) => { if (r.status === 401) setSession(null); }).catch(() => {});
 window.addEventListener('storage', (e) => { if (e.key === KEY) { session = read(); listeners.forEach((l) => l(session)); } });
@@ -89,6 +89,14 @@ export function useFan() {
     setSession({ token: r.token, user: r.user });
     return r;
   }, []);
+  // Continue with Google: idToken is Firebase's, after the Google account picker. Returns { needName } for a new fan.
+  const googleLogin = useCallback(async (idToken, name, adult) => {
+    const r = await fanPost('/api/fans/auth/google', { idToken, name, adult, ref: localStorage.getItem('starloop:ref') || undefined });
+    if (r.needName) return r;
+    localStorage.removeItem('starloop:ref');
+    setSession({ token: r.token, user: r.user });
+    return r;
+  }, []);
   const logout = useCallback(async () => {
     await fanPost('/api/fans/auth/logout').catch(() => {});
     setSession(null);
@@ -102,7 +110,7 @@ export function useFan() {
     id: s?.user?.id || null,
     me: s?.user || { name: '' },
     registered: !!s?.token,
-    signup, login, phoneLogin, logout, updateMe,
+    signup, login, phoneLogin, googleLogin, logout, updateMe,
   };
 }
 

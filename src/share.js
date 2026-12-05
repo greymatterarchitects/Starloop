@@ -9,7 +9,7 @@ export function shareLink(kind, id = '', params = {}) {
   const me = (() => { try { return JSON.parse(localStorage.getItem('starloop:session'))?.user?.id; } catch { return null; } })();
   if (me && params.sb === undefined) params = { ...params, sb: me };
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '')).toString();
-  return `${location.origin}/s/${kind}/${encodeURIComponent(id || '_')}${qs ? `?${qs}` : ''}`;
+  return `${SITE_ORIGIN}/s/${kind}/${encodeURIComponent(id || '_')}${qs ? `?${qs}` : ''}`;
 }
 
 export const whatsappUrl = (text, url) => `https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`;

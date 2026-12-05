@@ -115,7 +115,7 @@ function Squad({ z, starId, star, fan, run, t, joinId, clearJoin }) {
   const [invite, setInvite] = useState(null);
   useEffect(() => { if (joinId) fanGet(`/api/fans/squads/${enc(joinId)}`).then(setInvite).catch(() => clearJoin()); }, [joinId]);
   const mine = z.squads.mine;
-  const shareSquad = () => shareOut({ text: `Join my squad "${mine.name}" in ${star?.name}'s fan club on StarLoop!`, url: `${location.origin}/star/${enc(starId)}?squad=${mine.id}` });
+  const shareSquad = () => shareOut({ text: `Join my squad "${mine.name}" in ${star?.name}'s fan club on StarLoop!`, url: `${SITE_ORIGIN}/star/${enc(starId)}?squad=${mine.id}` });
   return (
     <div className="squad">
       {invite && !invite.mine && (
@@ -221,7 +221,7 @@ function Week({ z, star, t }) {
         <div className="contest__row">{winners.map(([k, p]) => <Link key={k} to={`/post/${p.id}`} className="contest__entry"><img src={p.image} alt="" loading="lazy" /><small>{k === 'art' ? 'Art' : k === 'meme' ? 'Meme' : 'Edit'} · {p.user?.name}</small></Link>)}</div>
       </>}
       {w.topFans.length > 0 && <button type="button" className="share-chip" onClick={() => setCard(true)}><Share2 size={12} /> {t('Share the recap')}</button>}
-      {card && <CardSheet title={t('Weekly recap')} onClose={() => setCard(false)} text={`This week in ${star?.name}'s fan club on StarLoop`} url={`${location.origin}/star/${enc(star?.id || '')}`}
+      {card && <CardSheet title={t('Weekly recap')} onClose={() => setCard(false)} text={`This week in ${star?.name}'s fan club on StarLoop`} url={`${SITE_ORIGIN}/star/${enc(star?.id || '')}`}
         make={() => drawCard({ title: `${star?.name} · fans of the week`, list: w.topFans.map((f) => ({ name: f.user.name, image: f.user.avatar || star?.image, sub: `${f.points} points this week`, value: `+${f.points}` })), sub: w.war ? `Club war: ${w.war.me.score}–${w.war.vs.score} vs ${w.war.vs.name}` : 'Join the club on StarLoop', footer: 'Join the club on StarLoop' })} />}
     </div>
   );

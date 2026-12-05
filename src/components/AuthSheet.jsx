@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fanPost } from '../fan.js';
 import PhoneSignIn, { phoneConfig } from './PhoneSignIn.jsx';
+import GoogleButton from './GoogleButton.jsx';
 import { AlertCircle, Check, Eye, EyeOff, Lock, Mail, ShieldCheck, User, X } from 'lucide-react';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
@@ -89,13 +90,21 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
           <button type="button" role="tab" aria-selected={!signup} className={!signup ? 'is-active' : ''} onClick={() => switchMode('login')}>Log in</button>
         </div>
 
-        {phoneOn && (
+        {phoneOn && !forgot && <GoogleButton fan={fan} onDone={onDone} />}
+        {phoneOn && !forgot && <div className="auth__or"><span>or</span></div>}
+        {phoneOn && !forgot && (
           <div className="auth__method">
             <button type="button" className={method === 'phone' ? 'is-on' : ''} onClick={() => setMethod('phone')}>Mobile number</button>
             <button type="button" className={method === 'email' ? 'is-on' : ''} onClick={() => setMethod('email')}>Email</button>
           </div>
         )}
-        {method === 'phone' ? <PhoneSignIn fan={fan} onDone={onDone} /> : <>
+        {forgot && phoneOn ? (
+          <div className="auth__reset">
+            <small className="auth__hint">Verify the mobile number on your account, then choose a new password.</small>
+            <PhoneSignIn fan={fan} onDone={onDone} reset />
+            <button type="button" className="auth__link" onClick={() => setForgot(false)}>Back to log in</button>
+          </div>
+        ) : method === 'phone' ? <PhoneSignIn fan={fan} onDone={onDone} /> : <>
         {signup && (
           <label className={`auth__field ${showProblem('name') ? 'is-bad' : ''}`}>
             <span>Display name</span>
@@ -144,7 +153,7 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
         {!signup && (
           <button type="button" className="auth__link" onClick={() => setForgot((v) => !v)}>Forgot password?</button>
         )}
-        {forgot && <ForgotForm initialEmail={email} />}
+        {forgot && !phoneOn && <ForgotForm initialEmail={email} />}
 
         {/* Hidden from people; bots fill it in and get turned away. */}
         <input className="auth__trap" tabIndex={-1} autoComplete="off" aria-hidden="true" value={website} onChange={(e) => setWebsite(e.target.value)} name="website" />

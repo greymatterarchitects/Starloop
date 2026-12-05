@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.neoverselabs.starloop",
+      "sha256_cert_fingerprints": [
+        "B9:4E:C9:39:51:99:ED:77:57:01:39:B2:D4:E3:8D:E6:5A:4C:42:A1:0C:C5:11:D1:42:32:93:AF:62:71:25:32"
+      ]
+    }
+  }
+]

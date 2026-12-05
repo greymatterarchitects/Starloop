@@ -25,6 +25,16 @@ app.use((req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" });
   next();
 });
+// The Android app runs the same web code from https://localhost (Capacitor) and calls this API across origins.
+const APP_ORIGINS = new Set(['https://localhost', 'capacitor://localhost', 'http://localhost']);
+app.use((req, res, next) => {
+  const o = req.get('origin');
+  if (o && APP_ORIGINS.has(o)) {
+    res.set({ 'Access-Control-Allow-Origin': o, Vary: 'Origin', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Last-Event-ID', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' });
+    if (req.method === 'OPTIONS') return res.sendStatus(204);
+  }
+  next();
+});
 // Share links (/s/...) with Open Graph previews, and their preview images.
 app.use(ogRouter);
 // Search-engine pages for stars, films, fans and leaderboards; sitemap and robots.txt.

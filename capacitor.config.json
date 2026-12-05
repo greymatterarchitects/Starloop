@@ -1,0 +1,11 @@
+{
+  "appId": "com.neoverselabs.starloop",
+  "appName": "StarLoop",
+  "webDir": "dist",
+  "android": { "allowMixedContent": false, "backgroundColor": "#fbeeee" },
+  "plugins": {
+    "FirebaseAuthentication": { "skipNativeAuth": false, "providers": ["google.com", "phone"] },
+    "SplashScreen": { "launchShowDuration": 800, "backgroundColor": "#fbeeee", "showSpinner": false },
+    "StatusBar": { "overlaysWebView": false, "style": "LIGHT", "backgroundColor": "#fcf1f1" }
+  }
+}

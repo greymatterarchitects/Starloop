@@ -72,7 +72,7 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
             <Heart size={15} fill={liked ? 'currentColor' : 'none'} strokeWidth={2} />
           </button>
           <i />
-          <button aria-label="Share" onClick={(e) => { e.preventDefault(); e.stopPropagation(); shareLink(item.title, `${location.origin}/star/${enc(s.id)}`, setCopied); }}><Forward size={15} strokeWidth={2} /></button>
+          <button aria-label="Share" onClick={(e) => { e.preventDefault(); e.stopPropagation(); shareLink(item.title, `${SITE_ORIGIN}/star/${enc(s.id)}`, setCopied); }}><Forward size={15} strokeWidth={2} /></button>
           {copied && <em>Copied</em>}
         </span>
         {coStars.length > 0 && (
@@ -127,7 +127,7 @@ export function FanCard({ post, reason, fan, requireFan, onChange, onDeleted, sh
   const share = (e) => {
     e?.preventDefault();
     requireFan(async () => {
-      if (await shareLink(`${post.user?.name} on ${post.starName}`, `${location.origin}/star/${enc(post.starId)}`, setCopied)) {
+      if (await shareLink(`${post.user?.name} on ${post.starName}`, `${SITE_ORIGIN}/star/${enc(post.starId)}`, setCopied)) {
         await fanPost(`/api/fans/posts/${post.id}/share`);
         onChange?.();
       }

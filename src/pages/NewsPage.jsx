@@ -22,7 +22,7 @@ export default function NewsPage() {
 
   const share = async () => {
     // Shares the star's StarLoop page with the headline, not the publisher's article.
-    const url = star ? `${location.origin}/star/${enc(star.id)}` : location.origin;
+    const url = star ? `${SITE_ORIGIN}/star/${enc(star.id)}` : SITE_ORIGIN;
     try {
       if (navigator.share) await navigator.share({ title: item.title, text: item.title, url });
       else { await navigator.clipboard.writeText(`${item.title}\n${url}`); setCopied(true); setTimeout(() => setCopied(false), 1600); }
