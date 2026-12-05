@@ -6,6 +6,7 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null;
 const listeners = new Set();
 let session = read();
 function setSession(s) {
+  if (!s) Object.keys(localStorage).filter((k) => k.startsWith('starloop:fc:')).forEach((k) => localStorage.removeItem(k));
   session = s;
   if (s) localStorage.setItem(KEY, JSON.stringify(s));
   else localStorage.removeItem(KEY);
@@ -30,6 +31,7 @@ export function withBy(url) {
   if (!id) return url;
   try { const u = new URL(url, location.origin); u.searchParams.set('sb', id); return u.toString(); } catch { return url; }
 }
+if (session?.token) fetch('/api/fans/me', { headers: { Authorization: `Bearer ${session.token}` } }).then((r) => { if (r.status === 401) setSession(null); }).catch(() => {});
 window.addEventListener('storage', (e) => { if (e.key === KEY) { session = read(); listeners.forEach((l) => l(session)); } });
 
 export function authHeaders() {
@@ -61,6 +63,7 @@ function keepFan(url, data) {
 export async function fanGet(url) {
   const r = await fetch(url, { headers: authHeaders() });
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && session) setSession(null); // account or sign-in no longer exists
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status });
   keepFan(url, j);
   return j;

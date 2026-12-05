@@ -1,27 +1,44 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import Home from './pages/Home.jsx';
-const Discover = lazy(() => import('./pages/Discover.jsx'));
-const ClubDetail = lazy(() => import('./pages/Clubs.jsx').then((m) => ({ default: m.ClubDetail })));
-const ChatRoom = lazy(() => import('./pages/Chat.jsx').then((m) => ({ default: m.ChatRoom })));
-const Messages = lazy(() => import('./pages/Messages.jsx'));
-const MessageThread = lazy(() => import('./pages/Messages.jsx').then((m) => ({ default: m.MessageThread })));
-const NewPost = lazy(() => import('./pages/PostPages.jsx').then((m) => ({ default: m.NewPost })));
-const PostPage = lazy(() => import('./pages/PostPages.jsx').then((m) => ({ default: m.PostPage })));
-const Profile = lazy(() => import('./pages/Profile.jsx'));
-const TrendingAll = lazy(() => import('./pages/TrendingAll.jsx'));
+
+/* Pages load in separate files. React.lazy alone shows a blank screen (at least ~300 ms in React 19)
+   the first time each page opens, even when its file is already downloaded. page() remembers the
+   loaded page and draws it straight away; the rest are downloaded quietly after the first screen. */
+const PAGES = [];
+function page(load) {
+  let Loaded = null;
+  const get = () => load().then((m) => { Loaded = m.default; return m; });
+  const Lazy = lazy(get);
+  function Page(props) {
+    const [ready] = useState(() => !!Loaded); // decided once, so a page never swaps mid-visit
+    return ready ? <Loaded {...props} /> : <Lazy {...props} />;
+  }
+  Page.preload = () => (Loaded ? Promise.resolve() : get().catch(() => {}));
+  PAGES.push(Page);
+  return Page;
+}
+const Discover = page(() => import('./pages/Discover.jsx'));
+const ClubDetail = page(() => import('./pages/Clubs.jsx').then((m) => ({ default: m.ClubDetail })));
+const ChatRoom = page(() => import('./pages/Chat.jsx').then((m) => ({ default: m.ChatRoom })));
+const Messages = page(() => import('./pages/Messages.jsx'));
+const MessageThread = page(() => import('./pages/Messages.jsx').then((m) => ({ default: m.MessageThread })));
+const NewPost = page(() => import('./pages/PostPages.jsx').then((m) => ({ default: m.NewPost })));
+const PostPage = page(() => import('./pages/PostPages.jsx').then((m) => ({ default: m.PostPage })));
+const Profile = page(() => import('./pages/Profile.jsx'));
+const TrendingAll = page(() => import('./pages/TrendingAll.jsx'));
 import StarClub from './pages/StarClub.jsx';
-const FanProfile = lazy(() => import('./pages/FanProfile.jsx'));
-const Party = lazy(() => import('./pages/Party.jsx'));
-const Admin = lazy(() => import('./pages/Admin.jsx'));
-const NewsPage = lazy(() => import('./pages/NewsPage.jsx'));
-const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'));
-const Leaders = lazy(() => import('./pages/Leaders.jsx'));
-const Film = lazy(() => import('./pages/Film.jsx'));
-const Poster = lazy(() => import('./pages/Poster.jsx'));
-const Terms = lazy(() => import('./pages/Legal.jsx').then((m) => ({ default: m.Terms })));
-const Privacy = lazy(() => import('./pages/Legal.jsx').then((m) => ({ default: m.Privacy })));
-const Verify = lazy(() => import('./pages/Verify.jsx'));
+const FanProfile = page(() => import('./pages/FanProfile.jsx'));
+const Party = page(() => import('./pages/Party.jsx'));
+const Admin = page(() => import('./pages/Admin.jsx'));
+const NewsPage = page(() => import('./pages/NewsPage.jsx'));
+const ResetPassword = page(() => import('./pages/ResetPassword.jsx'));
+const Leaders = page(() => import('./pages/Leaders.jsx'));
+const Film = page(() => import('./pages/Film.jsx'));
+const Poster = page(() => import('./pages/Poster.jsx'));
+const Terms = page(() => import('./pages/Legal.jsx').then((m) => ({ default: m.Terms })));
+const Privacy = page(() => import('./pages/Legal.jsx').then((m) => ({ default: m.Privacy })));
+const Verify = page(() => import('./pages/Verify.jsx'));
 const LevelWatcher = lazy(() => import('./components/LevelWatcher.jsx'));
 import { StoryProvider } from './components/StoryViewer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -31,12 +48,7 @@ export default function App() {
   useEffect(() => { document.querySelector('.app')?.scrollTo?.(0, 0); window.scrollTo(0, 0); }, [pathname]);
   // Once the first page is up, quietly download the other main pages so tapping them never waits.
   useEffect(() => {
-    const go = () => [
-      () => import('./pages/Discover.jsx'), () => import('./pages/Chat.jsx'), () => import('./pages/Profile.jsx'),
-      () => import('./pages/PostPages.jsx'), () => import('./pages/TrendingAll.jsx'), () => import('./pages/FanProfile.jsx'),
-      () => import('./pages/Leaders.jsx'), () => import('./pages/Film.jsx'), () => import('./pages/Party.jsx'),
-      () => import('./pages/Messages.jsx'), () => import('./pages/NewsPage.jsx'), () => import('./pages/Clubs.jsx'),
-    ].reduce((p, load) => p.then(() => load().catch(() => {})), Promise.resolve());
+    const go = () => PAGES.reduce((p, P) => p.then(P.preload), Promise.resolve());
     if (navigator.connection?.saveData) return;
     const id = window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 2500);
     return () => (window.cancelIdleCallback ? cancelIdleCallback(id) : clearTimeout(id));
