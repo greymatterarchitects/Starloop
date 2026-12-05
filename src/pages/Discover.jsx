@@ -129,7 +129,7 @@ function Spotlight({ stars, onExplore }) {
       {next && <img className="spot-peek spot-peek--r" src={sized(next.image, 120)} alt="" referrerPolicy="no-referrer" />}
       <section className="spot">
         {stars.map((st, k) => (
-          <img key={st.id} className={`spot__img ${k === i ? 'is-on' : ''}`} src={sized(st.image, 420)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = st.image; } }} alt={st.name} referrerPolicy="no-referrer" />
+          <img key={st.id} className={`spot__img ${k === i ? 'is-on' : ''}`} src={sized(st.image, 420)} fetchPriority={k === 0 ? 'high' : 'low'} decoding="async" onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = st.image; } }} alt={st.name} referrerPolicy="no-referrer" />
         ))}
         <div className="spot__bokeh" />
         <div className="spot__text">

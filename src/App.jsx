@@ -29,6 +29,18 @@ import ErrorBoundary from './components/ErrorBoundary.jsx';
 export default function App() {
   const { pathname } = useLocation();
   useEffect(() => { document.querySelector('.app')?.scrollTo?.(0, 0); window.scrollTo(0, 0); }, [pathname]);
+  // Once the first page is up, quietly download the other main pages so tapping them never waits.
+  useEffect(() => {
+    const go = () => [
+      () => import('./pages/Discover.jsx'), () => import('./pages/Chat.jsx'), () => import('./pages/Profile.jsx'),
+      () => import('./pages/PostPages.jsx'), () => import('./pages/TrendingAll.jsx'), () => import('./pages/FanProfile.jsx'),
+      () => import('./pages/Leaders.jsx'), () => import('./pages/Film.jsx'), () => import('./pages/Party.jsx'),
+      () => import('./pages/Messages.jsx'), () => import('./pages/NewsPage.jsx'), () => import('./pages/Clubs.jsx'),
+    ].reduce((p, load) => p.then(() => load().catch(() => {})), Promise.resolve());
+    if (navigator.connection?.saveData) return;
+    const id = window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 2500);
+    return () => (window.cancelIdleCallback ? cancelIdleCallback(id) : clearTimeout(id));
+  }, []);
   return (
     <StoryProvider>
       <div className="stage">

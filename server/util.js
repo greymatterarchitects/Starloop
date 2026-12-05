@@ -30,6 +30,9 @@ export async function getJson(url, headers = {}) {
 const store = new Map();
 const inflight = new Map();
 const STALE = 7;
+// Keep the last good copy for a month: an old copy shows instantly (and refreshes in the background),
+// while an expired one makes the next visitor wait for a full rebuild (up to ~45 s for star lists).
+const KEEP_MS = 30 * 86400_000;
 const rkey = (k) => `starloop:c:${k}`;
 // Stored gzip-compressed: big lists (500 stars with bios) are several hundred KB as JSON, which Upstash
 // refused to store; compressed they are a fraction of that, and every server instance can share them.
@@ -45,7 +48,7 @@ function refresh(key, ttlMs, fn, fallback, opts = {}) {
       const hit = { t: opts.partial?.(v) ? Date.now() - ttlMs + 20_000 : Date.now(), v };
       store.set(key, hit);
       // waitUntil: a Vercel function would otherwise stop before this save finishes.
-      if (redis && !opts.local) waitUntil(redis.set(rkey(key), pack(hit), { px: ttlMs * STALE }).catch((e) => console.warn('cache save failed', key.slice(0, 60), e.message)));
+      if (redis && !opts.local) waitUntil(redis.set(rkey(key), pack(hit), { px: Math.max(ttlMs * STALE, KEEP_MS) }).catch((e) => console.warn('cache save failed', key.slice(0, 60), e.message)));
       return v;
     } catch (e) {
       if (fallback) return fallback.v;
