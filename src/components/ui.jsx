@@ -10,7 +10,12 @@ import { useIndustry } from '../industry.js';
 
 /* ---------- Logo: "starloop" wordmark, the "oo" drawn as an iridescent infinity loop with a sparkle ---------- */
 export function Logo() {
-  return <img className="logo-img" src="/logo.png" alt="starloop" width="1000" height="263" />;
+  return (
+    <span className="logo">
+      <img className="logo-img" src="/logo.png" alt="starloop" width="1000" height="263" />
+      <small className="logo-tag">Your celebrity clubs</small>
+    </span>
+  );
 }
 
 /* ---------- Avatar with graceful fallback (initials) ---------- */
