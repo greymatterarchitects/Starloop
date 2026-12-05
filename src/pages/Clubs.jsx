@@ -22,7 +22,7 @@ export function ClubDetail() {
         {loading && !data && Array.from({ length: 5 }, (_, i) => <Skel key={i} h={96} r={16} />)}
         {(data?.items || []).map((n) => (
           <button type="button" key={n.url} className="news" onClick={() => openNews(nav, n, null)}>
-            {n.image && <img src={sized(n.image, 420)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = n.image; } }} alt="" loading="lazy" referrerPolicy="no-referrer" />}
+            {n.image && <img src={sized(n.image, 120)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = n.image; } }} alt="" loading="lazy" referrerPolicy="no-referrer" />}
             <span><b>{n.title}</b><small>{n.source} · {timeAgo(n.publishedAt)}</small></span>
           </button>
         ))}

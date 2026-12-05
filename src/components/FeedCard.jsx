@@ -45,7 +45,10 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
   const [copied, setCopied] = useState(false);
   const [following, setFollowing] = useState(!!item.following);
   const s = item.star;
-  const img = item.image || s.image;
+  // Big picture: the star's own photo (openly licensed via Wikimedia). The publisher's photo only appears
+  // as a small thumbnail next to the headline, like a news search result.
+  const img = s.image || item.image;
+  const thumb = item.image && item.image !== s.image ? item.image : null;
   const text = item.title.toLowerCase();
   const coStars = stars.filter((x) => x.id !== s.id && [x.name, x.fullName].some((n) => n && n.length > 3 && text.includes(n.toLowerCase()))).slice(0, 3);
   const tags = [s.industry && `#${s.industry[0].toUpperCase()}${s.industry.slice(1)}`, item.source && `#${item.source.replace(/[^A-Za-z0-9]/g, '')}`].filter(Boolean);
@@ -83,7 +86,10 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
         <span className="apost__news-ico" aria-hidden><Newspaper size={14} /></span>
         <div>
           <b>{item.source || 'News'} <small>· {timeAgo(item.publishedAt)} · about {s.name}</small></b>
-          <p>{item.title}</p>
+          <div className="apost__headline">
+            <p>{item.title}</p>
+            {thumb && <img className="apost__thumb" src={sized(thumb, 120)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+          </div>
           <span className="apost__tags">{tags.join(' ')}</span>
         </div>
       </div>

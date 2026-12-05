@@ -42,12 +42,15 @@ export default function NewsPage() {
   return (
     <div className="page news-page">
       <button className="back" onClick={() => nav(-1)}><ChevronLeft size={22} /> Back</button>
-      {item.image && (
+      {(star?.image || item.image) && (
         <div className="news-page__photo">
-          <img src={sized(item.image, 420)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = item.image; } }} alt="" referrerPolicy="no-referrer" />
+          <img src={sized(star?.image || item.image, 420)} alt={star ? star.name : ''} referrerPolicy="no-referrer" />
         </div>
       )}
-      <h1 className="news-page__title">{item.title}</h1>
+      <div className="news-page__head">
+        <h1 className="news-page__title">{item.title}</h1>
+        {item.image && item.image !== star?.image && <img className="news-page__thumb" src={sized(item.image, 160)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+      </div>
       <p className="news-page__meta">{item.source ? `${item.source} · ` : ''}{timeAgo(item.publishedAt)}</p>
       {star && (
         <Link to={`/star/${enc(star.id)}`} className="news-page__star">

@@ -252,18 +252,20 @@ app.get('/api/search', wrap(async (req) => {
 // ---- Fan chat rooms: signed-in fans only, rate limited, shared across servers via the bus. ----
 const roomId = (x) => String(x).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
 const ROOMS = ['all', ...INDUSTRY_IDS];
+// Messages still showing: deleted ones are hidden (a 'delete' event marks them).
+const liveMsgs = (items) => { const gone = new Set(items.filter((x) => x.event === 'delete').map((x) => x.data?.id)); return items.filter((x) => x.event === 'message' && !gone.has(x.data?.id)); };
 const BAD = /\b(f+u+c+k+\w*|bitch\w*|bastard|madarchod|behenchod|bhenchod|chutiya|randi|gandu)\b/gi;
 
 app.get('/api/chat/rooms', async (req, res) =>
   res.json(await Promise.all(ROOMS.map(async (id) => {
-    const items = (await recent(`chat:${id}`, 100).catch(() => [])).filter((x) => x.event === 'message');
+    const items = liveMsgs(await recent(`chat:${id}`, 150).catch(() => []));
     return { id, label: id === 'all' ? 'StarLoop Lounge' : `${INDUSTRIES[id].label} Fans`, online: await online(`chat:${id}`).catch(() => 0), messages: items.length, last: items.at(-1)?.data || null };
   }))),
 );
 
 app.get('/api/chat/:room/stream', async (req, res) => {
   const ch = `chat:${roomId(req.params.room)}`;
-  const init = (await recent(ch, 100).catch(() => [])).filter((x) => x.event === 'message').map((x) => x.data);
+  const init = liveMsgs(await recent(ch, 150).catch(() => [])).slice(-100).map((x) => x.data);
   await stream(req, res, ch, { presence: true, init: (r) => { if (!req.get('last-event-id')) r.write(`event: init
 data: ${JSON.stringify(init)}
 
@@ -282,6 +284,20 @@ app.post('/api/chat/:room', async (req, res) => {
     const msg = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: me.name, userId: me.id, avatar: me.avatar || null, text, at: new Date().toISOString() };
     await publish(`chat:${id}`, 'message', msg);
     res.json(msg);
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+});
+
+// Delete your own chat message: everyone's screen removes it.
+app.post('/api/chat/:room/:msgId/delete', async (req, res) => {
+  try {
+    const me = await whoIs(req);
+    if (!me) return res.status(401).json({ error: 'Sign in to chat' });
+    const ch = `chat:${roomId(req.params.room)}`;
+    const m = (await recent(ch, 300)).find((x) => x.event === 'message' && x.data?.id === req.params.msgId);
+    if (!m) return res.status(404).json({ error: 'Message not found' });
+    if (m.data.userId !== me.id) return res.status(403).json({ error: 'You can only delete your own messages' });
+    await publish(ch, 'delete', { id: m.data.id });
+    res.json({ ok: true });
   } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 

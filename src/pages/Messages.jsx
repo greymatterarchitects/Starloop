@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, CheckCheck, MessageSquarePlus, MessagesSquare, Search, Send, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCheck, MessageSquarePlus, MessagesSquare, Search, Send, Trash2, Users, X } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
 import { fanGet, peekFan, fanPost, useFan } from '../fan.js';
 import { Avatar, BottomNavDiscover, Logo, ProfileAvatar, Skel } from '../components/ui.jsx';
@@ -18,6 +18,7 @@ function useDmStream(onMessage) {
     if (!token) return;
     const es = new EventSource(`/api/fans/dm/stream?token=${token}`);
     es.addEventListener('dm', (e) => cb.current(JSON.parse(e.data)));
+    es.addEventListener('dmdelete', (e) => cb.current({ ...JSON.parse(e.data), deleted: true }));
     return () => es.close();
   }, [fan.registered, fan.id]);
 }
@@ -159,6 +160,7 @@ export function MessageThread() {
   const load = useCallback(() => fanGet(`/api/fans/dm/${userId}`).then((d) => { setData(d); setError(''); }).catch((e) => setError(e.message)), [userId, fan.id]);
   useEffect(() => { if (fan.registered) load(); }, [load, fan.registered]);
   useDmStream((m) => {
+    if (m.deleted) { if (m.from === userId || m.to === userId) setData((d) => d && { ...d, messages: d.messages.filter((x) => x.id !== m.id) }); return; }
     if ((m.mine && m.to === userId) || (!m.mine && m.from === userId)) {
       setData((d) => (d && !d.messages.some((x) => x.id === m.id) ? { ...d, messages: [...d.messages, m] } : d));
       if (!m.mine) fanGet(`/api/fans/dm/${userId}`).catch(() => {}); // mark read
@@ -166,6 +168,11 @@ export function MessageThread() {
   });
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [data?.messages.length]);
 
+  const remove = async (id) => {
+    if (!window.confirm('Delete this message for both of you?')) return;
+    try { await fanPost(`/api/fans/dm/${userId}/${id}/delete`); setData((d) => d && { ...d, messages: d.messages.filter((x) => x.id !== id) }); }
+    catch (x) { setError(x.message); }
+  };
   const send = async (e) => {
     e.preventDefault();
     const t = text.trim();
@@ -209,7 +216,7 @@ export function MessageThread() {
               {newDay && <p className="thread-day">{dayLabel(m.at)}</p>}
               <div className={`bubble ${m.mine ? 'bubble--me' : ''} ${grouped ? 'is-grouped' : ''}`}>
                 <p>{m.text}</p>
-                <small>{clock(m.at)}{m.mine && (i === msgs.length - 1 ? <CheckCheck size={12} /> : <Check size={12} />)}</small>
+                <small>{clock(m.at)}{m.mine && (i === msgs.length - 1 ? <CheckCheck size={12} /> : <Check size={12} />)}{m.mine && <button type="button" className="msg__del" onClick={() => remove(m.id)} aria-label="Delete message"><Trash2 size={11} /></button>}</small>
               </div>
             </div>
           );

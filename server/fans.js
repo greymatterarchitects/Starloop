@@ -1306,6 +1306,20 @@ fanRouter.get('/posts/:id', route((req) => {
   return postView(p, req.uid);
 }));
 
+// Delete your own private message: removed for both fans.
+fanRouter.post('/dm/:userId/:msgId/delete', route(async (req) => {
+  const uid = authed(req), other = req.params.userId;
+  const conv = db.dms?.[convKey(uid, other)];
+  const m = conv?.messages.find((x) => x.id === req.params.msgId);
+  need(m, 'Message not found', 404);
+  need(m.from === uid, 'You can only delete your own messages', 403);
+  conv.messages = conv.messages.filter((x) => x.id !== m.id);
+  save();
+  await pushTo(other, 'dmdelete', { id: m.id, from: uid });
+  await pushTo(uid, 'dmdelete', { id: m.id, to: other });
+  return { ok: true };
+}));
+
 fanRouter.get('/dm-contacts', route((req) => {
   const uid = authed(req);
   const following = db.fanFollows[uid] || [];

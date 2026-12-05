@@ -20,6 +20,7 @@ function page(load) {
   PAGES.push(Page);
   return Page;
 }
+const NotFound = page(() => import('./pages/NotFound.jsx'));
 const Discover = page(() => import('./pages/Discover.jsx'));
 const ClubDetail = page(() => import('./pages/Clubs.jsx').then((m) => ({ default: m.ClubDetail })));
 const ChatRoom = page(() => import('./pages/Chat.jsx').then((m) => ({ default: m.ChatRoom })));
@@ -87,7 +88,7 @@ export default function App() {
             <Route path="/leaders" element={<Leaders />} />
             <Route path="/film/:qid" element={<Film />} />
             <Route path="/poster" element={<Poster />} />
-            <Route path="*" element={<Home />} />
+            <Route path="*" element={<NotFound />} />
           </Routes>
           </Suspense>
           </ErrorBoundary>

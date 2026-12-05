@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, MessageSquareMore, Send } from 'lucide-react';
+import { ChevronLeft, MessageSquareMore, Send, Trash2 } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
 import { fanPost, useFan } from '../fan.js';
 import AuthSheet from '../components/AuthSheet.jsx';
@@ -47,12 +47,18 @@ export function ChatRoom() {
     const es = new EventSource(`/api/chat/${room}/stream`);
     es.addEventListener('init', (e) => { setMsgs(JSON.parse(e.data)); setLive(true); });
     es.addEventListener('message', (e) => { const x = JSON.parse(e.data); setMsgs((m) => (m.some((y) => y.id === x.id) ? m : [...m, x].slice(-200))); });
+    es.addEventListener('delete', (e) => { const { id } = JSON.parse(e.data); setMsgs((m) => m.filter((y) => y.id !== id)); });
     es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
     return () => es.close();
   }, [room]);
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs.length]);
 
+  const remove = async (id) => {
+    if (!window.confirm('Delete this message for everyone?')) return;
+    try { await fanPost(`/api/chat/${room}/${id}/delete`); setMsgs((m) => m.filter((y) => y.id !== id)); }
+    catch (x) { setErr(x.message); }
+  };
   const send = async (e) => {
     e.preventDefault();
     if (!myId) { setAuth(true); return; }
@@ -71,7 +77,7 @@ export function ChatRoom() {
         {msgs.map((m) => (
           <div key={m.id} className={`msg ${m.userId && m.userId === myId ? 'msg--me' : ''}`}>
             {m.userId ? <Link to={`/fan/${m.userId}`}><Avatar name={m.name} src={m.avatar} size={30} /></Link> : <Avatar name={m.name} size={30} />}
-            <div><small>{m.name} · {timeAgo(m.at)}</small><p>{m.text}</p></div>
+            <div><small>{m.name} · {timeAgo(m.at)}{m.userId && m.userId === myId && <button type="button" className="msg__del" onClick={() => remove(m.id)} aria-label="Delete message"><Trash2 size={12} /></button>}</small><p>{m.text}</p></div>
           </div>
         ))}
         <div ref={end} />

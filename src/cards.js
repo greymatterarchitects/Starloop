@@ -24,7 +24,7 @@ function circle(ctx, img, cx, cy, r, ring = 10) {
   ctx.restore();
 }
 function initials(ctx, name, cx, cy, r) {
-  const t = String(name || '?').split(/s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+  const t = String(name || '?').split(/\s+/).map((w) => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = grad(ctx, cx - r, cy - r, cx + r, cy + r); ctx.font = `700 ${Math.round(r * 0.8)}px Fredoka, sans-serif`; ctx.fillText(t, cx, cy + r * 0.04); ctx.restore();
 }
 function softBg(ctx, W, H) {
