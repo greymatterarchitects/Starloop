@@ -99,6 +99,7 @@ export default function StarClub() {
         {s && <p className="club-role">{s.role} · {s.industryLabel}</p>}
         {club?.champion && <p className="champion"><Trophy size={13} /> Battle champion · beat {club.champion.against} last week</p>}
         <p className="club-bio">{s ? s.bio || s.description : <Skel h={30} />}</p>
+        {s && <p className="club-disclaimer">Unofficial Fan Club · Community-run and not affiliated with or endorsed by {s.fullName || s.name}.</p>}
         <div className="club-actions">
           <button className={`club-btn club-btn--primary ${club?.following ? 'is-on' : ''}`} onClick={toggleFollow}>{club?.following ? t('Following') : t('Follow')}</button>
           <button className={`club-btn ${club?.joined ? 'is-on' : ''}`} onClick={toggleJoin}>{club?.joined ? t('Joined ✓') : t('Join Club')}</button>

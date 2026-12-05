@@ -370,3 +370,4 @@
 .new-drop--video { margin-top: 8px; }
 .news-page__source { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: 10px 4px 0 auto; width: fit-content; font: 700 13px var(--sans); color: var(--accent, #7c5cff); text-decoration: none; }
 .news-page__source:hover { text-decoration: underline; }
+.club-disclaimer { margin: 6px 12px 0; text-align: center; font: 500 11px/1.4 var(--sans); opacity: 0.6; }
