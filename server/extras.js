@@ -164,10 +164,7 @@ function remind(uid) {
   const db = D();
   const hourIST = new Date(Date.now() + IST).getUTCHours();
   db.digestSent ||= {}; db.weeklySent ||= {};
-  if (hourIST >= 6 && db.digestSent[uid] !== todayIST()) {
-    db.digestSent[uid] = todayIST();
-    notify(uid, 'digest', 'Good morning! Your StarLoop digest is ready: today’s star photo, news and birthdays.', '/?digest=1');
-  }
+  void hourIST;
   const top = pointsOf(uid).clubs[0];
   if (top && db.weeklySent[uid] !== weekKey()) {
     db.weeklySent[uid] = weekKey();
@@ -456,7 +453,7 @@ const seedPick = (arr, seed) => arr[crypto.createHash('sha1').update(seed).diges
 fanRouter.get('/digest', route(async (req, res) => {
   const ind = /^[a-z]{3,12}$/.test(req.query.industry || '') ? req.query.industry : 'all';
   const day = todayIST();
-  const base = await cached(`digest:${ind}:${day}`, 3 * 3600_000, async () => {
+  const base = await cached(`digest2:${ind}:${day}`, 3 * 3600_000, async () => {
     const list = await within((ind === 'all' ? allStars('global') : industryStars(ind, 'global')).catch(() => []), 5000, []);
     const pool = list.filter((s) => s.image).slice(0, 60);
     const pick = pool.length ? seedPick(pool, `${day}:${ind}`) : null;
@@ -464,7 +461,7 @@ fanRouter.get('/digest', route(async (req, res) => {
     const newsStars = list.slice(0, 4);
     const [bdays, films, newsLists] = await Promise.all([
       within(birthdays(list.slice(0, 80)).catch(() => ({})), 5000, {}),
-      within(Promise.all(list.slice(0, 8).map((s) => starFacts(s).then((f) => ({ s, f })).catch(() => null))), 5000, []),
+      within(Promise.all(list.slice(0, 8).map((s) => starFacts(s).then((f) => ({ s, f })).catch(() => null))), 9000, null),
       within(Promise.all(newsStars.map((s) => news(s.newsQuery, 4, [s.fullName, s.name]).then((n) => n.slice(0, 2).map((x) => ({ ...x, star: { id: s.id, name: s.name, image: s.image } }))).catch(() => []))), 5000, []),
     ]);
     const onThisDay = list.slice(0, 80).filter((s) => bdays[s.id]?.slice(5) === md)
@@ -475,9 +472,10 @@ fanRouter.get('/digest', route(async (req, res) => {
     return {
       starOfDay: pick && { id: pick.id, name: pick.name, image: pick.image, imageOriginal: pick.imageOriginal || pick.image, description: pick.description || '', industry: pick.industry },
       onThisDay: onThisDay.slice(0, 6),
+      filmsChecked: !!films,
       news: items.filter((n) => n.image).concat(items.filter((n) => !n.image)).slice(0, 5),
     };
-  }, { partial: (r) => !r.starOfDay || !r.news.length });
+  }, { partial: (r) => !r.starOfDay || !r.news.length || !r.filmsChecked });
   // Signed-in fans: news about the stars they follow comes first.
   let mine = [];
   if (req.uid) {

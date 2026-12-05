@@ -336,3 +336,4 @@
   .stickers { grid-template-columns: repeat(6, 1fr); }
   .ach__grid { grid-template-columns: repeat(2, 1fr); }
 }
+.alerts__type--otd { color: #e0592a; }

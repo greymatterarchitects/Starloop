@@ -6,6 +6,7 @@ import { Bell, House, UsersRound, MessageSquareMore, Plus, Star, User } from 'lu
 import { timeAgo, useLocal, useSeen } from '../api.js';
 import { fanGet, peekFan, fanPost, useFan } from '../fan.js';
 import { useT } from '../i18n.js';
+import { useIndustry } from '../industry.js';
 
 /* ---------- Logo: "starloop" wordmark, the "oo" drawn as an iridescent infinity loop with a sparkle ---------- */
 export function Logo() {
@@ -56,9 +57,17 @@ export function BellButton({ dot = 'red', plain }) {
   }, [open]);
   const toggle = () => {
     setOpen((o) => !o);
+    if (!open && otd.length) setOtdSeen(day);
     if (!open && data?.unread) fanPost('/api/fans/notifications/read').then(() => setTimeout(load, 800)).catch(() => {});
   };
-  const unread = data?.unread || 0;
+  // "On this day" (star birthdays, film anniversaries) shows here for everyone, signed in or not.
+  const { industry } = useIndustry();
+  const [otd, setOtd] = useState([]);
+  const day = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  const [otdSeen, setOtdSeen] = useLocal('starloop:otd-seen', '');
+  useEffect(() => { fetch(`/api/fans/digest?industry=${industry}`).then((r) => r.json()).then((d) => setOtd((d.onThisDay || []).map((x, i) => ({ ...x, id: `otd:${day}:${i}` })))).catch(() => {}); }, [day, industry]);
+  const otdNew = otd.length && otdSeen !== day ? otd.length : 0;
+  const unread = (data?.unread || 0) + otdNew;
   return (
     <div className="bell-wrap" ref={box}>
       <button className={`bell ${plain ? 'bell--plain' : ''}`} aria-label={`Notifications${unread ? ` (${unread} unread)` : ''}`} onClick={toggle}>
@@ -68,6 +77,13 @@ export function BellButton({ dot = 'red', plain }) {
       {open && (
         <div className="alerts" role="dialog" aria-label="Notifications">
           <header><b>Alerts</b>{fan.registered && <small>{data?.items?.length || 0} recent</small>}</header>
+          {otd.map((x) => (
+            <button key={x.id} className="alerts__item" onClick={() => { setOpen(false); nav(`/star/${encodeURIComponent(x.star.id)}`); }}>
+              <Avatar src={x.star.image} name={x.star.name} size={34} />
+              <span><b className="alerts__type alerts__type--otd">{x.kind === 'birthday' ? 'Birthday today' : 'On this day'}</b><span className="alerts__text">{x.text}</span></span>
+              {otdNew > 0 && <i className="alerts__dot" />}
+            </button>
+          ))}
           {!fan.registered && <p className="alerts__empty">Sign in on your <button onClick={() => { setOpen(false); nav('/profile'); }}>Profile</button> to get alerts about stars you follow and fans who engage with your posts.</p>}
           {fan.registered && !data?.items?.length && <p className="alerts__empty">No alerts yet. Follow a star to get their breaking news here.</p>}
           {fan.registered && (data?.items || []).map((n) => {
