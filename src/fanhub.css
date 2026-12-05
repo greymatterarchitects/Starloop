@@ -371,3 +371,8 @@
 .news-page__source { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin: 10px 4px 0 auto; width: fit-content; font: 700 13px var(--sans); color: var(--accent, #7c5cff); text-decoration: none; }
 .news-page__source:hover { text-decoration: underline; }
 .club-disclaimer { margin: 6px 12px 0; text-align: center; font: 500 11px/1.4 var(--sans); opacity: 0.6; }
+.auth__method { display: flex; gap: 6px; margin: 4px 0 10px; }
+.auth__method button { flex: 1; padding: 7px 10px; border-radius: 99px; border: 1px solid rgba(124, 92, 255, 0.25); background: transparent; font: 600 12.5px var(--sans); color: inherit; opacity: 0.75; }
+.auth__method button.is-on { background: rgba(124, 92, 255, 0.12); border-color: rgba(124, 92, 255, 0.55); opacity: 1; }
+.auth__hint { display: block; margin-top: 5px; font: 500 11.5px var(--sans); opacity: 0.7; }
+.auth__hint .auth__link { display: inline; padding: 0; margin: 0; }

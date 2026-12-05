@@ -380,6 +380,40 @@ fanRouter.post('/auth/login', route(async (req) => {
   return { token, user: publicUser(u) };
 }));
 
+// ----- mobile number + OTP (Firebase Phone Auth) -----
+// Firebase sends the SMS code and checks it in the browser; we then confirm the result with Google and
+// sign the fan in to their StarLoop account for that number. Hidden until FIREBASE_API_KEY and
+// FIREBASE_PROJECT_ID are set (the Firebase web config is public by design).
+const phoneReady = () => !!(process.env.FIREBASE_API_KEY && process.env.FIREBASE_PROJECT_ID);
+fanRouter.get('/auth/phone/config', route(() => phoneReady()
+  ? { ready: true, apiKey: process.env.FIREBASE_API_KEY, projectId: process.env.FIREBASE_PROJECT_ID, authDomain: process.env.FIREBASE_AUTH_DOMAIN || `${process.env.FIREBASE_PROJECT_ID}.firebaseapp.com` }
+  : { ready: false }));
+
+fanRouter.post('/auth/phone', route(async (req) => {
+  need(phoneReady(), 'Mobile sign-in isn’t available yet', 503);
+  await limit(`phone:ip:${ipOf(req)}`, 30, 3600, 'Too many attempts. Try again in an hour');
+  const idToken = String(req.body?.idToken || '').slice(0, 4000);
+  need(idToken, 'Verify your number first');
+  // Google checks the token belongs to our Firebase project and tells us the verified number.
+  const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(process.env.FIREBASE_API_KEY)}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken }) }).catch(() => null);
+  const info = r?.ok ? await r.json().catch(() => null) : null;
+  const phone = info?.users?.[0]?.phoneNumber;
+  need(/^\+\d{8,15}$/.test(phone || ''), 'That code has expired. Please try again', 401);
+  let u = Object.values(db.users).find((x) => x.phone === phone);
+  if (!u) {
+    const name = clean(req.body?.name, 30);
+    if (name.length < 2) return { needName: true }; // new number: ask for a display name, then call again
+    await limit(`signup:${ipOf(req)}`, 10, 3600, 'Too many new accounts from this network. Try again in an hour');
+    const id = newId(), ref = clean(req.body?.ref, 20);
+    u = db.users[id] = { id, email: null, phone, verified: true, name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null, net: netOf(req) };
+    if (db.users[ref]) notify(ref, 'invite', `${name} joined StarLoop from your invite`, `/fan/${id}`, id);
+  }
+  const token = newSession(u.id);
+  save();
+  return { token, user: publicUser(u) };
+}));
+
 // Change password: needs the current one; every other device is signed out.
 fanRouter.post('/auth/password', route(async (req) => {
   const uid = authed(req), u = db.users[uid];

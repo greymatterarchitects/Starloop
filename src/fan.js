@@ -81,6 +81,14 @@ export function useFan() {
     const r = await fanPost('/api/fans/auth/login', { email, password });
     setSession({ token: r.token, user: r.user });
   }, []);
+  // Mobile + OTP: idToken comes from Firebase after the fan types the SMS code. Returns { needName } for a new number.
+  const phoneLogin = useCallback(async (idToken, name) => {
+    const r = await fanPost('/api/fans/auth/phone', { idToken, name, ref: localStorage.getItem('starloop:ref') || undefined });
+    if (r.needName) return r;
+    localStorage.removeItem('starloop:ref');
+    setSession({ token: r.token, user: r.user });
+    return r;
+  }, []);
   const logout = useCallback(async () => {
     await fanPost('/api/fans/auth/logout').catch(() => {});
     setSession(null);
@@ -94,7 +102,7 @@ export function useFan() {
     id: s?.user?.id || null,
     me: s?.user || { name: '' },
     registered: !!s?.token,
-    signup, login, logout, updateMe,
+    signup, login, phoneLogin, logout, updateMe,
   };
 }
 

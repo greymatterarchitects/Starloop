@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { fanPost } from '../fan.js';
+import PhoneSignIn, { phoneConfig } from './PhoneSignIn.jsx';
 import { AlertCircle, Check, Eye, EyeOff, Lock, Mail, ShieldCheck, User, X } from 'lucide-react';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
@@ -36,6 +37,9 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [website, setWebsite] = useState(''); // hidden trap field: people never fill it, bots do
+  const [phoneOn, setPhoneOn] = useState(false); // mobile sign-in is offered once Firebase is set up
+  const [method, setMethod] = useState('email');
+  useEffect(() => { phoneConfig().then((c) => { if (c.ready) { setPhoneOn(true); setMethod('phone'); } }); }, []);
   const openedAt = useRef(Date.now());
   const first = useRef(null);
   useEffect(() => { first.current?.focus(); }, [mode]);
@@ -83,6 +87,13 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
           <button type="button" role="tab" aria-selected={!signup} className={!signup ? 'is-active' : ''} onClick={() => switchMode('login')}>Log in</button>
         </div>
 
+        {phoneOn && (
+          <div className="auth__method">
+            <button type="button" className={method === 'phone' ? 'is-on' : ''} onClick={() => setMethod('phone')}>Mobile number</button>
+            <button type="button" className={method === 'email' ? 'is-on' : ''} onClick={() => setMethod('email')}>Email</button>
+          </div>
+        )}
+        {method === 'phone' ? <PhoneSignIn fan={fan} onDone={onDone} /> : <>
         {signup && (
           <label className={`auth__field ${showProblem('name') ? 'is-bad' : ''}`}>
             <span>Display name</span>
@@ -134,6 +145,7 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
         <button className="club-btn club-btn--primary auth__submit" disabled={busy || (Object.keys(touched).length > 0 && !valid)}>
           {busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}
         </button>
+        </>}
         <p className="auth__fine"><ShieldCheck size={13} /> {signup ? <>By signing up you agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy policy</a>. One account per person.</> : 'Your password is stored securely and never shown to anyone.'}</p>
       </form>
     </div>,
