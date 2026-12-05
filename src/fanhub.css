@@ -353,3 +353,18 @@
 .apost__report { background: none; border: 0; padding: 0 6px; color: inherit; opacity: .55; cursor: pointer; display: inline-flex; align-items: center; }
 .club-btn--icon { padding-inline: 12px; }
 .leaders-link { display: block; width: calc(100% - 32px); margin: 6px 16px 10px; padding: 11px 14px; border-radius: 14px; border: 0; background: linear-gradient(90deg,#fff1df,#ffe6f0); font: inherit; font-weight: 700; color: #6b3a12; text-align: left; cursor: pointer; }
+
+.campaign-title { width: 100%; padding: 11px 14px; border-radius: 14px; border: 1px solid #0002; font: inherit; font-weight: 700; margin-bottom: 8px; box-sizing: border-box; }
+.campaign__title { display: block; font-size: 15px; margin-bottom: 6px; }
+
+/* ---- video posts ---- */
+.apost__video { width: 100%; max-height: 520px; display: block; background: #000; border-radius: inherit; }
+.apost__media--video .apost__shade { pointer-events: none; }
+.apost__media--video .apost__pill, .apost__media--video .apost__author { z-index: 2; }
+.video-preview { position: relative; display: block; }
+.video-preview video { width: 100%; max-height: 260px; border-radius: 14px; background: #000; }
+.video-preview button { position: absolute; top: 8px; right: 8px; border: 0; border-radius: 99px; background: #000a; color: #fff; padding: 6px; cursor: pointer; }
+.video-progress { display: block; position: relative; padding: 10px 12px; border-radius: 12px; background: #f3eefc; overflow: hidden; }
+.video-progress i { position: absolute; inset: 0 auto 0 0; background: #d9c8ff; transition: width .2s; }
+.video-progress small { position: relative; font-weight: 600; }
+.new-drop--video { margin-top: 8px; }

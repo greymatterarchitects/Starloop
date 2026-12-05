@@ -12,6 +12,7 @@ import { findStar, industryStars, allStars } from './wiki.js';
 import { news } from './news.js';
 import { birthdays, daysToBirthday, nextRelease, starFacts } from './facts.js';
 import { publish, recent, stream, online } from './bus.js';
+import { handleUpload } from '@vercel/blob/client';
 
 const DIR = DATA_DIR;
 const FILE = path.join(DIR, 'db.json');
@@ -279,9 +280,9 @@ function badgesFor(uid) {
 
 function postView(p, viewer) {
   return {
-    id: p.id, starId: p.starId, starName: p.starName, starImage: p.starImage, kind: p.kind, text: p.text, image: p.image, at: p.at,
+    id: p.id, starId: p.starId, starName: p.starName, starImage: p.starImage, kind: p.kind, text: p.text, image: p.image, video: p.video || null, at: p.at,
     artVotes: (p.artVotes || []).length, voted: !!viewer && (p.artVotes || []).includes(viewer),
-    goal: p.goal || null, endsAt: p.endsAt || null, backers: (p.backers || []).length, backed: !!viewer && (p.backers || []).includes(viewer),
+    title: p.title || null, goal: p.goal || null, endsAt: p.endsAt || null, backers: (p.backers || []).length, backed: !!viewer && (p.backers || []).includes(viewer),
     user: publicUser(db.users[p.userId]),
     likes: p.likes.length, liked: !!viewer && p.likes.includes(viewer),
     shares: Object.values(p.shares).reduce((a, b) => a + b, 0),
@@ -289,6 +290,11 @@ function postView(p, viewer) {
   };
 }
 
+/* ---------- video posts: files go straight from the phone to Vercel Blob storage ---------- */
+// Works once a Blob store is connected to the Vercel project (it adds BLOB_READ_WRITE_TOKEN).
+const videoReady = () => !!process.env.BLOB_READ_WRITE_TOKEN;
+const VIDEO_URL = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/videos\/[\w.-]+$/i;
+const VIDEO_MAX_MB = 50;
 /* ---------- blocking ---------- */
 /** True when `owner` has blocked `other`. */
 const blocked = (owner, other) => !!owner && !!other && (db.blocks?.[owner] || []).includes(other);
@@ -598,9 +604,12 @@ fanRouter.post('/club/:starId/follow', route((req) => {
 
 fanRouter.post('/club/:starId/posts', route(async (req) => {
   await limit(`post:${req.uid}`, 20, 3600, 'You’re posting a lot. Take a short break and try again later');
-  const userId = authed(req), star = starKey(req.params.starId), { text, kind, image, goal, endsAt } = req.body || {};
+  const userId = authed(req), star = starKey(req.params.starId), { text, kind, image, goal, endsAt, title } = req.body || {};
   const t = clean(text, 1000);
-  need(t || image, 'Write something or add a photo');
+  const video = videoReady() && VIDEO_URL.test(String(req.body?.video || '')) ? String(req.body.video).slice(0, 400) : null;
+  const ttl = kind === 'campaign' ? clean(title, 80) : '';
+  if (kind === 'campaign') need(ttl, 'Give your campaign a title');
+  need(t || image || video, 'Write something or add a photo or video');
   const CONTEST = ['art', 'meme', 'edit'];
   if (CONTEST.includes(kind)) need(image, 'Contest entries need a photo or image');
   const isCampaign = kind === 'campaign';
@@ -610,8 +619,8 @@ fanRouter.post('/club/:starId/posts', route(async (req) => {
   if (end) need(!isNaN(end) && end > new Date(), 'End date must be in the future');
   const p = {
     id: newId(), starId: star, ...starMeta(req.body), userId, kind: isCampaign ? 'campaign' : CONTEST.includes(kind) ? kind : 'post', ...(CONTEST.includes(kind) ? { artVotes: [] } : {}),
-    text: t, image: saveImage(image), at: now(), likes: [], shares: {}, comments: [],
-    ...(isCampaign ? { goal: g, endsAt: end ? end.toISOString() : null, backers: [userId] } : {}),
+    text: t, image: saveImage(image), ...(video ? { video } : {}), at: now(), likes: [], shares: {}, comments: [],
+    ...(isCampaign ? { title: ttl, goal: g, endsAt: end ? end.toISOString() : null, backers: [userId] } : {}),
   };
   db.posts.push(p);
   award(userId, 'post', p.id);
@@ -1554,3 +1563,28 @@ fanRouter.post('/admin/reports/:id', route((req) => {
   save();
   return { ok: true };
 }));
+
+fanRouter.get('/video/ready', (req, res) => res.json({ ready: videoReady(), maxMb: VIDEO_MAX_MB, maxSeconds: 60 }));
+fanRouter.post('/video/upload', async (req, res) => {
+  try {
+    if (!videoReady()) return res.status(503).json({ error: 'Video uploads aren’t switched on yet' });
+    await ensureFresh();
+    const out = await handleUpload({
+      body: req.body,
+      request: req,
+      onBeforeGenerateToken: async (pathname, clientPayload) => {
+        // clientPayload carries the fan's sign-in token (the upload helper can't send our auth header).
+        const uid = userFromReq({ get: () => `Bearer ${String(clientPayload || '')}` });
+        if (!uid) throw err('Sign in to upload videos', 401);
+        await limit(`video:${uid}`, 10, 86400, 'You can upload up to 10 videos a day');
+        if (!/^videos\/[\w.-]+$/.test(pathname)) throw err('Bad file name', 400);
+        return { allowedContentTypes: ['video/mp4', 'video/webm', 'video/quicktime'], maximumSizeInBytes: VIDEO_MAX_MB * 1024 * 1024, addRandomSuffix: true, tokenPayload: uid };
+      },
+      onUploadCompleted: async () => {},
+    });
+    res.json(out);
+  } catch (e) {
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+

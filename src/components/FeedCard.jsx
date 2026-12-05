@@ -135,11 +135,13 @@ export function FanCard({ post, reason, fan, requireFan, onChange, showStar = tr
   );
 
   return (
-    <article className={`apost ${post.image ? '' : 'apost--text'} ${isCampaign ? 'apost--campaign' : ''}`}>
+    <article className={`apost ${post.image || post.video ? '' : 'apost--text'} ${isCampaign ? 'apost--campaign' : ''}`}>
       <Reason text={reason} />
-      {post.image ? (
-        <div className="apost__media">
-          <Link to={`/post/${post.id}`} className="apost__imglink" aria-label="Open post"><img src={post.image} alt="" loading="lazy" /></Link>
+      {post.image || post.video ? (
+        <div className={`apost__media ${post.video ? 'apost__media--video' : ''}`}>
+          {post.video
+            ? <video className="apost__video" src={post.video} poster={post.image || undefined} controls playsInline preload="metadata" />
+            : <Link to={`/post/${post.id}`} className="apost__imglink" aria-label="Open post"><img src={post.image} alt="" loading="lazy" /></Link>}
           <span className="apost__shade" />
           {author}
           {pill}
@@ -156,9 +158,10 @@ export function FanCard({ post, reason, fan, requireFan, onChange, showStar = tr
         <Avatar src={post.user?.avatar} name={post.user?.name} size={26} />
         <div>
           <b>{post.user?.name} <small>· <Link to={`/post/${post.id}`} className="apost__time">{timeAgo(post.at)}</Link>{showStar && post.starName ? <> · in <Link to={`/star/${enc(post.starId)}`}>{post.starName}</Link></> : null}</small></b>
-          {post.image && post.text && <p>{post.text}</p>}
+          {(post.image || post.video) && post.text && <p>{post.text}</p>}
           {isCampaign && post.goal && (
             <div className="campaign">
+              {post.title && <b className="campaign__title">📣 {post.title}</b>}
               <div className="campaign__bar"><i style={{ width: `${pct}%` }} /></div>
               <div className="campaign__row">
                 <span><b>{post.backers}</b> / {post.goal} fans{pct >= 100 ? ' · goal reached!' : ''}{post.endsAt ? ` · ${ended ? 'ended' : `ends ${new Date(post.endsAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`}` : ''}</span>

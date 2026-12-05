@@ -1,4 +1,5 @@
 import AuthSheet from '../components/AuthSheet.jsx';
+import VideoField from '../components/VideoField.jsx';
 import { createPortal } from 'react-dom';
 import { sized } from '../img.js';
 import { useCity } from '../location.js';
@@ -89,8 +90,9 @@ export default function StarClub() {
           <span className="ring ring--sunset">{s ? <Avatar src={s.image} name={s.name} size={88} priority /> : <Skel w={92} h={92} r={99} />}</span>
         </button>
         <div className="club-stats">
-          <div><b>{club ? compact(club.followers) : '–'}</b><small>{t('Followers')}</small></div>
-          <div><b>{club ? compact(club.members) : '–'}</b><small>{t('Club members')}</small></div>
+          {/* A new club shows an invitation instead of a bare 0. */}
+          <div>{!club ? <><b>–</b><small>{t('Followers')}</small></> : club.followers ? <><b>{compact(club.followers)}</b><small>{t('Followers')}</small></> : <><b>✨</b><small>{t('Be the first follower')}</small></>}</div>
+          <div>{!club ? <><b>–</b><small>{t('Club members')}</small></> : club.members ? <><b>{compact(club.members)}</b><small>{t('Club members')}</small></> : <><b>🎟️</b><small>{t('Be the first member')}</small></>}</div>
         </div>
         <RatingTicket star={s} rating={rating} />
         <h1 className="club-handle">{s ? <>{handle} <Verified size={16} /></> : <Skel w={120} h={16} />}</h1>
@@ -342,18 +344,23 @@ function Composer({ starId, meta, onClose, onPosted, initialKind = 'post' }) {
   const [text, setText] = useState('');
   const [kind, setKind] = useState(initialKind);
   const [goal, setGoal] = useState(100);
+  const [title, setTitle] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [image, setImage] = useState(null);
+  const [video, setVideo] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const file = useRef();
   const submit = async (e) => {
     e.preventDefault();
+    if (uploading) return setErr('Wait for the video to finish uploading');
+    if (kind === 'campaign' && !title.trim()) return setErr('Give your campaign a title');
     if (kind === 'campaign' && !(Number(goal) >= 2)) return setErr('Set a goal of at least 2 fans');
     if (CONTEST_KINDS.includes(kind) && !image) return setErr(kind === 'meme' ? 'Add your meme image first' : kind === 'edit' ? 'Add your edit (image or poster) first' : 'Add your poster, edit or artwork first');
     setBusy(true); setErr('');
     try {
-      await fanPost(`/api/fans/club/${enc(starId)}/posts`, { text, kind, image, goal: Number(goal), endsAt: endsAt || null, ...meta });
+      await fanPost(`/api/fans/club/${enc(starId)}/posts`, { text, kind, image, video, title, goal: Number(goal), endsAt: endsAt || null, ...meta });
       onPosted();
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
@@ -368,8 +375,9 @@ function Composer({ starId, meta, onClose, onPosted, initialKind = 'post' }) {
           <button type="button" className={kind === 'meme' ? 'is-active' : ''} onClick={() => setKind('meme')}>😂 Meme</button>
           <button type="button" className={kind === 'edit' ? 'is-active' : ''} onClick={() => setKind('edit')}><Clapperboard size={13} /> Edit</button>
         </div>
+        {kind === 'campaign' && <input className="campaign-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="Campaign title, e.g. 500 fans for the FDFS" />}
         <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} rows={4} autoFocus
-          placeholder={kind === 'campaign' ? 'Rally fans: e.g. “500 fans for First Day First Show!”' : `Say something about ${meta.starName}…`} />
+          placeholder={kind === 'campaign' ? 'Describe the campaign: what it’s for, why it matters, and how fans can help…' : `Say something about ${meta.starName}…`} />
         {kind === 'campaign' && (
           <div className="sheet__row">
             <label>Goal (fans)<input type="number" min="2" max="1000000" value={goal} onChange={(e) => setGoal(e.target.value)} /></label>
@@ -377,11 +385,13 @@ function Composer({ starId, meta, onClose, onPosted, initialKind = 'post' }) {
           </div>
         )}
         {image && <span className="sheet__preview"><img src={image} alt="" /><button type="button" onClick={() => setImage(null)} aria-label="Remove photo"><X size={14} /></button></span>}
+        {video && <VideoField value={video} onChange={setVideo} />}
         {err && <p className="error-note">{err}</p>}
         <footer>
           <button type="button" className="sheet__icon" onClick={() => file.current.click()}><Camera size={18} /> Photo</button>
+          {!video && !CONTEST_KINDS.includes(kind) && <VideoField value={null} onChange={setVideo} onBusy={setUploading} onError={setErr} />}
           <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { try { setImage(await readImage(e.target.files[0])); } catch (x) { setErr(x.message); } }} />
-          <button className="club-btn club-btn--primary" disabled={busy || (!text.trim() && !image)}>{busy ? 'Posting…' : kind === 'campaign' ? 'Launch' : CONTEST_KINDS.includes(kind) ? 'Enter contest' : 'Post'}</button>
+          <button className="club-btn club-btn--primary" disabled={busy || uploading || (!text.trim() && !image && !video)}>{busy ? 'Posting…' : kind === 'campaign' ? 'Launch' : CONTEST_KINDS.includes(kind) ? 'Enter contest' : 'Post'}</button>
         </footer>
       </form>
     </div>,

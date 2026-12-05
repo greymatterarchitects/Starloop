@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import VideoField from '../components/VideoField.jsx';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Camera, Check, ImagePlus, Laugh, Megaphone, Palette, PenLine, Scissors, Search, X } from 'lucide-react';
 import { useIndustry } from '../industry.js';
@@ -48,7 +49,10 @@ export function NewPost() {
   const [kind, setKind] = useState('post');
   const [text, setText] = useState('');
   const [image, setImage] = useState(null);
+  const [video, setVideo] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [goal, setGoal] = useState(100);
+  const [title, setTitle] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -73,11 +77,13 @@ export function NewPost() {
     if (!fan.registered) return setAuth(true);
     if (!star) return setErr('Pick which star’s club to post in');
     if (!text.trim() && !image) return setErr('Write something or add a photo');
+    if (uploading) return setErr('Wait for the video to finish uploading');
     if (contest && !image) return setErr(kind === 'art' ? 'Fan art needs an image' : 'Add your image first');
+    if (kind === 'campaign' && !title.trim()) return setErr('Give your campaign a title');
     if (kind === 'campaign' && !(Number(goal) >= 2)) return setErr('Set a goal of at least 2 fans');
     setBusy(true); setErr('');
     try {
-      const p = await fanPost(`/api/fans/club/${enc(star.id)}/posts`, { text, kind, image, goal: Number(goal), endsAt: endsAt || null, starName: star.name, starImage: star.image });
+      const p = await fanPost(`/api/fans/club/${enc(star.id)}/posts`, { text, kind, image, video, title, goal: Number(goal), endsAt: endsAt || null, starName: star.name, starImage: star.image });
       nav(`/post/${p.id}`, { replace: true });
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
@@ -122,10 +128,11 @@ export function NewPost() {
             </button>
           ))}
         </div>
+        {kind === 'campaign' && <input className="campaign-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="Campaign title, e.g. 500 fans for the FDFS" />}
         <div className="new-compose">
           <Avatar src={fan.me.avatar} name={fan.me.name || 'You'} size={36} />
           <textarea value={text} onChange={(e) => { setErr(''); setText(e.target.value); }} rows={5} maxLength={1000}
-            placeholder={kind === 'campaign' ? 'Rally fans: “500 fans for First Day First Show!”' : contest ? 'Tell fans about it…' : star ? `What's on your mind about ${star.name}?` : 'What’s on your mind?'} />
+            placeholder={kind === 'campaign' ? 'Describe the campaign: what it’s for, why it matters, and how fans can help…' : contest ? 'Tell fans about it…' : star ? `What's on your mind about ${star.name}?` : 'What’s on your mind?'} />
         </div>
         {kind === 'campaign' && (
           <div className="sheet__row">
@@ -141,8 +148,9 @@ export function NewPost() {
           </button>
         )}
         <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { try { setImage(await readImage(e.target.files[0])); } catch (x) { setErr(x.message); } }} />
+        {!contest && <VideoField value={video} onChange={setVideo} onBusy={setUploading} onError={setErr} variant="big" />}
         {err && <p className="error-note">{err}</p>}
-        <button className="club-btn club-btn--primary new-submit" onClick={submit} disabled={busy}><Camera size={16} /> {busy ? 'Posting…' : kind === 'campaign' ? 'Launch campaign' : kind === 'art' ? 'Submit fan art' : contest ? 'Enter the contest' : 'Share post'}</button>
+        <button className="club-btn club-btn--primary new-submit" onClick={submit} disabled={busy || uploading}><Camera size={16} /> {busy ? 'Posting…' : kind === 'campaign' ? 'Launch campaign' : kind === 'art' ? 'Submit fan art' : contest ? 'Enter the contest' : 'Share post'}</button>
       </section>
 
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
