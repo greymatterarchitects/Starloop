@@ -268,6 +268,12 @@ app.get('/api/chat/rooms', async (req, res) =>
   }))),
 );
 
+// Plain JSON for the mobile app (React Native has no EventSource): it polls this.
+app.get('/api/chat/:room/messages', async (req, res) => {
+  const items = liveMsgs(await recent(`chat:${roomId(req.params.room)}`, 150).catch(() => []));
+  res.json(items.slice(-100).map((x) => x.data));
+});
+
 app.get('/api/chat/:room/stream', async (req, res) => {
   const ch = `chat:${roomId(req.params.room)}`;
   const init = liveMsgs(await recent(ch, 150).catch(() => [])).slice(-100).map((x) => x.data);
