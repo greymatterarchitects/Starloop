@@ -134,7 +134,7 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
         <button className="club-btn club-btn--primary auth__submit" disabled={busy || (Object.keys(touched).length > 0 && !valid)}>
           {busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}
         </button>
-        <p className="auth__fine"><ShieldCheck size={13} /> {signup ? 'One account per person. Fake or duplicate accounts lose their Stars.' : 'Your password is stored securely and never shown to anyone.'}</p>
+        <p className="auth__fine"><ShieldCheck size={13} /> {signup ? <>By signing up you agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy policy</a>. One account per person.</> : 'Your password is stored securely and never shown to anyone.'}</p>
       </form>
     </div>,
     document.body,

@@ -22,7 +22,7 @@ export default {
   // release & FDFS
   'Now in cinemas': 'థియేటర్లలో ఇప్పుడు', 'Next release': 'తదుపరి విడుదల', 'Announced': 'ప్రకటించారు', 'No upcoming release announced yet': 'ఇంకా ఏ విడుదలా ప్రకటించలేదు',
   '{n} going': '{n} వెళ్తున్నారు', '{n} watched': '{n} చూశారు', 'I’m going': 'నేను వెళ్తున్నా', 'Going': 'వెళ్తున్నా', 'Watched it': 'చూశాను',
-  'Join the watch party': 'వాచ్ పార్టీలో చేరండి', 'Watch party opens on release day': 'విడుదల రోజున వాచ్ పార్టీ మొదలవుతుంది',
+  'Join the watch party': 'వాచ్ పార్టీలో చేరండి', 
   '{n} in the FDFS gang': 'FDFS గ్యాంగ్‌లో {n} మంది', "I'm going FDFS": 'నేను FDFS కి వెళ్తున్నా', 'Theatre selfie frame': 'థియేటర్ సెల్ఫీ ఫ్రేమ్',
   // city battle
   'Which city loves {name} most?': '{name} ని ఏ నగరం ఎక్కువగా ప్రేమిస్తుంది?', '{n} fans': '{n} ఫ్యాన్స్',

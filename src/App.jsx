@@ -19,6 +19,9 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'));
 const Leaders = lazy(() => import('./pages/Leaders.jsx'));
 const Film = lazy(() => import('./pages/Film.jsx'));
 const Poster = lazy(() => import('./pages/Poster.jsx'));
+const Terms = lazy(() => import('./pages/Legal.jsx').then((m) => ({ default: m.Terms })));
+const Privacy = lazy(() => import('./pages/Legal.jsx').then((m) => ({ default: m.Privacy })));
+const Verify = lazy(() => import('./pages/Verify.jsx'));
 const LevelWatcher = lazy(() => import('./components/LevelWatcher.jsx'));
 import { StoryProvider } from './components/StoryViewer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
@@ -52,6 +55,9 @@ export default function App() {
             <Route path="/admin" element={<Admin />} />
             <Route path="/news/:id" element={<NewsPage />} />
             <Route path="/reset" element={<ResetPassword />} />
+            <Route path="/verify" element={<Verify />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route path="/leaders" element={<Leaders />} />
             <Route path="/film/:qid" element={<Film />} />
             <Route path="/poster" element={<Poster />} />

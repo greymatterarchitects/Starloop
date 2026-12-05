@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Camera, Check, ImagePlus, Megaphone, Palette, PenLine, Search, X } from 'lucide-react';
+import { ArrowLeft, Camera, Check, ImagePlus, Laugh, Megaphone, Palette, PenLine, Scissors, Search, X } from 'lucide-react';
+import { useIndustry } from '../industry.js';
 import { useApi } from '../api.js';
 import { fanGet, peekFan, fanPost, readImage, useFan } from '../fan.js';
 import { Avatar, BottomNavHome, Skel } from '../components/ui.jsx';
@@ -51,9 +52,11 @@ export function NewPost() {
   const [endsAt, setEndsAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [auth, setAuth] = useState(!fan.registered);
+  const [auth, setAuth] = useState(false); // opens only when they try to post
   const file = useRef();
-  const trending = useApi('/api/stars?scope=global&limit=12');
+  const { industry } = useIndustry();
+  const trending = useApi(`/api/stars?industry=${industry}&scope=global&limit=12`);
+  const contest = ['art', 'meme', 'edit'].includes(kind);
 
   useEffect(() => {
     const id = sp.get('star');
@@ -70,7 +73,7 @@ export function NewPost() {
     if (!fan.registered) return setAuth(true);
     if (!star) return setErr('Pick which star’s club to post in');
     if (!text.trim() && !image) return setErr('Write something or add a photo');
-    if (kind === 'art' && !image) return setErr('Fan art needs an image');
+    if (contest && !image) return setErr(kind === 'art' ? 'Fan art needs an image' : 'Add your image first');
     if (kind === 'campaign' && !(Number(goal) >= 2)) return setErr('Set a goal of at least 2 fans');
     setBusy(true); setErr('');
     try {
@@ -79,7 +82,7 @@ export function NewPost() {
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
 
-  const KINDS = [['post', 'Post', PenLine], ['campaign', 'Campaign', Megaphone], ['art', 'Fan art', Palette]];
+  const KINDS = [['post', 'Post', PenLine], ['campaign', 'Campaign', Megaphone], ['art', 'Fan art', Palette], ['meme', 'Meme', Laugh], ['edit', 'Edit', Scissors]];
   return (
     <div className="page page--home page--new">
       <header className="post-top">
@@ -122,7 +125,7 @@ export function NewPost() {
         <div className="new-compose">
           <Avatar src={fan.me.avatar} name={fan.me.name || 'You'} size={36} />
           <textarea value={text} onChange={(e) => { setErr(''); setText(e.target.value); }} rows={5} maxLength={1000}
-            placeholder={kind === 'campaign' ? 'Rally fans: “500 fans for First Day First Show!”' : kind === 'art' ? 'Tell fans about your poster or edit…' : star ? `What's on your mind about ${star.name}?` : 'What’s on your mind?'} />
+            placeholder={kind === 'campaign' ? 'Rally fans: “500 fans for First Day First Show!”' : contest ? 'Tell fans about it…' : star ? `What's on your mind about ${star.name}?` : 'What’s on your mind?'} />
         </div>
         {kind === 'campaign' && (
           <div className="sheet__row">
@@ -134,12 +137,12 @@ export function NewPost() {
           <span className="new-preview"><img src={image} alt="" /><button onClick={() => setImage(null)} aria-label="Remove image"><X size={16} /></button></span>
         ) : (
           <button className="new-drop" onClick={() => file.current.click()}>
-            <ImagePlus size={26} /><b>{kind === 'art' ? 'Upload your artwork' : 'Add a photo'}</b><small>JPG, PNG or WebP · resized automatically</small>
+            <ImagePlus size={26} /><b>{contest ? 'Upload your image' : 'Add a photo'}</b><small>JPG, PNG or WebP · resized automatically</small>
           </button>
         )}
         <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { try { setImage(await readImage(e.target.files[0])); } catch (x) { setErr(x.message); } }} />
         {err && <p className="error-note">{err}</p>}
-        <button className="club-btn club-btn--primary new-submit" onClick={submit} disabled={busy}><Camera size={16} /> {busy ? 'Posting…' : kind === 'campaign' ? 'Launch campaign' : kind === 'art' ? 'Submit fan art' : 'Share post'}</button>
+        <button className="club-btn club-btn--primary new-submit" onClick={submit} disabled={busy}><Camera size={16} /> {busy ? 'Posting…' : kind === 'campaign' ? 'Launch campaign' : kind === 'art' ? 'Submit fan art' : contest ? 'Enter the contest' : 'Share post'}</button>
       </section>
 
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}

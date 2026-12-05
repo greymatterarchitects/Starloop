@@ -16,6 +16,20 @@ function setSession(s) {
   const ref = new URLSearchParams(location.search).get('ref');
   if (ref && /^[a-f0-9]{16}$/.test(ref) && !session) localStorage.setItem('starloop:ref', ref);
 }
+// Shared links carry ?sb=<fan id>; the sharer earns Stars when a friend actually opens one.
+{
+  const by = new URLSearchParams(location.search).get('sb');
+  if (by && /^[a-f0-9]{16}$/.test(by) && !sessionStorage.getItem('starloop:visit:' + by)) {
+    sessionStorage.setItem('starloop:visit:' + by, '1');
+    fetch('/api/fans/stars/visit', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}) }, body: JSON.stringify({ by }) }).catch(() => {});
+  }
+}
+/** Add the signed-in fan's id to a link they share, so they earn Stars when friends open it. */
+export function withBy(url) {
+  const id = session?.user?.id;
+  if (!id) return url;
+  try { const u = new URL(url, location.origin); u.searchParams.set('sb', id); return u.toString(); } catch { return url; }
+}
 window.addEventListener('storage', (e) => { if (e.key === KEY) { session = read(); listeners.forEach((l) => l(session)); } });
 
 export function authHeaders() {

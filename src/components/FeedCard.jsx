@@ -1,4 +1,5 @@
 import { openNews } from '../newsItem.js';
+import ReportButton from './ReportButton.jsx';
 import { sized } from '../img.js';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -120,6 +121,7 @@ export function FanCard({ post, reason, fan, requireFan, onChange, showStar = tr
       <i />
       <button aria-label="Share" onClick={share}><Forward size={15} strokeWidth={2} />{post.shares > 0 && <small>{post.shares}</small>}</button>
       {copied && <em>Copied</em>}
+      {!mine && fan.id && <><i /><ReportButton kind="post" target={post.id} text={post.text} blockId={post.user?.id} label="" className="apost__report" /></>}
     </span>
   );
   const author = (

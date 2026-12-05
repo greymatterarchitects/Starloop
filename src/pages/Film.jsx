@@ -27,21 +27,22 @@ export default function Film() {
           <div className="film__poster">{f.poster ? <img src={sized(f.poster, 220)} alt={f.title} referrerPolicy="no-referrer" /> : <Clapperboard size={40} />}</div>
           <div>
             <h2>{f.title}</h2>
-            <Link to={`/star/${encodeURIComponent(f.star.id)}`} className="film__star"><Avatar src={f.star.image} name={f.star.name} size={26} /> {f.star.name}</Link>
+            {f.star && <Link to={`/star/${encodeURIComponent(f.star.id)}`} className="film__star"><Avatar src={f.star.image} name={f.star.name} size={26} /> {f.star.name}</Link>}
             <p className="film__date"><CalendarClock size={14} /> {f.date ? new Date(f.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : t('Date to be announced')}{days > 0 && <b> · {t('{n} days to go', { n: days })}</b>}</p>
             {f.description && <p className="film__desc">{f.description}</p>}
           </div>
         </section>
-        <div className="film__stats">
+        {f.fresh && <p className="empty">{t('No fan check-ins yet. Open the star’s club and be the first to say you’re going!')}</p>}
+        {!f.fresh && <div className="film__stats">
           <div><Users size={16} /><b>{f.going}</b><small>{t('going')}</small></div>
           <div><Ticket size={16} /><b>{f.fdfs}</b><small>FDFS</small></div>
           <div><Star size={16} /><b>{f.rating ?? '–'}</b><small>{t('{n} ratings', { n: f.ratings })}</small></div>
           <div><Flame size={16} /><b>{f.hype.score}</b><small>{t(f.hype.label)}</small></div>
-        </div>
+        </div>}
         {f.ratings > 0 && (
           <div className="film__dist">{f.dist.map((n, i) => <div key={i}><span>{5 - i}★</span><i><i style={{ width: `${(n / maxDist) * 100}%` }} /></i><em>{n}</em></div>)}</div>
         )}
-        <Link to={`/star/${encodeURIComponent(f.star.id)}`} className="club-btn club-btn--primary film__cta">{released ? t('Rate it in {name}’s club', { name: f.star.name }) : t('Mark yourself going in {name}’s club', { name: f.star.name })}</Link>
+        {f.star && <Link to={`/star/${encodeURIComponent(f.star.id)}`} className="club-btn club-btn--primary film__cta">{released ? t('Rate it in {name}’s club', { name: f.star.name }) : t('Mark yourself going in {name}’s club', { name: f.star.name })}</Link>}
         {f.photos.length > 0 && <><h3 className="sec-title">{t('From the theatres')}</h3><div className="film__photos">{f.photos.map((p) => <img key={p} src={p} alt="" loading="lazy" />)}</div></>}
         <h3 className="sec-title">{t('Fan reviews')}</h3>
         {f.reviews.length ? f.reviews.map((r, i) => (

@@ -33,10 +33,11 @@ export function Avatar({ src, name = '', size = 48, className = '', style, prior
 
 export function ProfileAvatar({ ring = 'pink' }) {
   const [me] = useLocal('starloop:me', { name: '', favorite: null });
+  const fan = useFan();
   const nav = useNavigate();
   return (
     <button className={`me-avatar me-avatar--${ring}`} onClick={() => nav('/profile')} aria-label="Your profile">
-      <Avatar src={me.favorite?.image} name={me.name || 'You'} size={ring === 'orange' ? 54 : 44} />
+      <Avatar src={(fan.registered && fan.me.avatar) || me.favorite?.image} name={fan.registered ? fan.me.name : 'You'} size={ring === 'orange' ? 54 : 44} />
     </button>
   );
 }
@@ -97,7 +98,7 @@ export function BellButton({ dot = 'red', plain }) {
             // News alerts open the story inside StarLoop, like everywhere else.
             return n.external
               ? <button key={n.id} className="alerts__item" onClick={() => { setOpen(false); openNews(nav, n.story || { url: n.link, title: n.text, publishedAt: n.at, image: n.image }, n.star || null); }}>{content}</button>
-              : /passed you/.test(n.text)
+              : (n.type === 'overtaken' || (n.type === 'rank' && /passed you/.test(n.text)))
                 ? <div key={n.id} className="alerts__item alerts__item--fight"><button type="button" className="alerts__main" onClick={() => { setOpen(false); nav(n.link); }}>{content}</button><button type="button" className="alerts__fight" onClick={() => { setOpen(false); nav(`${n.link}${n.link.includes('?') ? '&' : '?'}fight=1`); }}>Fight back</button></div>
                 : <button key={n.id} className="alerts__item" onClick={() => { setOpen(false); nav(n.link); }}>{content}</button>;
           })}
@@ -106,7 +107,7 @@ export function BellButton({ dot = 'red', plain }) {
     </div>
   );
 }
-const ALERT_LABEL = { message: 'Message', news: 'Breaking', social: 'Social', like: 'Like', comment: 'Comment', share: 'Share', follow: 'New follower', campaign: 'Campaign', rank: 'Top Fans', digest: 'Daily digest', weekly: 'Club weekly', film: 'New film', squad: 'Squad', creator: 'Creator' };
+const ALERT_LABEL = { message: 'Message', news: 'Breaking', social: 'Social', like: 'Like', comment: 'Comment', share: 'Share', follow: 'New follower', campaign: 'Campaign', rank: 'Top Fans', overtaken: 'Overtaken', digest: 'Daily digest', weekly: 'Club weekly', film: 'New film', squad: 'Squad', creator: 'Creator' };
 
 /* ---------- Laurel rank badge ---------- */
 const LAUREL = { 1: '#d6a243', 2: '#a3a3ad', 3: '#c27a4e' };
@@ -145,6 +146,7 @@ export const Skel = ({ w = '100%', h = 16, r = 8, style }) => <span className="s
 
 export function ErrorNote({ error }) {
   if (!error) return null;
+  if (/not found|don’t have|doesn’t exist|no longer/i.test(String(error))) return <p className="error-note">{error}</p>;
   return <p className="error-note">Couldn’t reach the live source ({error}). Retrying automatically…</p>;
 }
 

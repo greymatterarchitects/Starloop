@@ -11,6 +11,7 @@ import { redis, storageKind } from './storage.js';
 import { findStar, industryStars, allStars } from './wiki.js';
 import { news } from './news.js';
 import { birthdays, daysToBirthday, nextRelease, starFacts } from './facts.js';
+import { publish, recent, stream, online } from './bus.js';
 
 const DIR = DATA_DIR;
 const FILE = path.join(DIR, 'db.json');
@@ -26,23 +27,35 @@ console.log(`Fan data storage: ${storageKind}`);
    Every request reloads it if another server instance changed it, and writes it back before responding. */
 const DB_KEY = 'starloop:db', VER_KEY = 'starloop:ver';
 let loadedVer = null, dirty = false;
-export async function ensureFresh() {
+const scoreMemo = new Map();
+export async function ensureFresh(force = false) {
   if (!redis) return;
   const ver = await redis.get(VER_KEY);
-  if (ver !== null && String(ver) === String(loadedVer)) return;
+  if (!force && ver !== null && String(ver) === String(loadedVer)) return;
+  scoreMemo.clear();
   const doc = ver === null ? null : await redis.get(DB_KEY);
   db = { ...empty(), ...(typeof doc === 'string' ? JSON.parse(doc) : doc || {}) };
   loadedVer = ver;
 }
+// Saves only if nobody else saved since we loaded (otherwise their change would be silently lost).
+// Returns false on a conflict; the request is then re-run on fresh data.
+const CAS = `local cur = redis.call('GET', KEYS[2])
+if cur and cur ~= ARGV[3] then return 0 end
+redis.call('SET', KEYS[1], ARGV[1])
+redis.call('SET', KEYS[2], ARGV[2])
+return 1`;
 export async function flush() {
-  if (!redis || !dirty) return;
-  dirty = false;
+  if (!redis || !dirty) return true;
   const ver = `${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-  await redis.mset({ [DB_KEY]: JSON.stringify(db), [VER_KEY]: ver });
+  const ok = await redis.eval(CAS, [DB_KEY, VER_KEY], [JSON.stringify(db), ver, loadedVer === null ? '' : String(loadedVer)]);
+  if (Number(ok) !== 1) return false;
+  dirty = false;
   loadedVer = ver;
+  return true;
 }
 // Local mode: write-through on every change (atomic rename). Redis mode: mark dirty; flush() persists.
 const save = () => {
+  scoreMemo.clear();
   if (redis) { dirty = true; return; }
   fs.writeFileSync(`${FILE}.tmp`, JSON.stringify(db));
   fs.renameSync(`${FILE}.tmp`, FILE);
@@ -161,6 +174,12 @@ function notify(userId, type, text, link, actorId) {
 
 /* ---------- engagement & ranking ---------- */
 function fanScores(star) {
+  if (scoreMemo.has(star)) return scoreMemo.get(star);
+  const out = computeScores(star);
+  scoreMemo.set(star, out);
+  return out;
+}
+function computeScores(star) {
   const scores = new Map();
   const add = (uid, kind, n = 1) => {
     if (!db.users[uid]) return;
@@ -231,7 +250,7 @@ function rankAlerts(star, starName) {
       const dayKey = `drop:${key}:${new Date().toISOString().slice(0, 10)}`;
       if (passer && passer.id !== f.user.id && !db.curRank[dayKey]) {
         db.curRank[dayKey] = 1;
-        notify(f.user.id, 'rank', `${passer.name} just passed you for #${was} in ${starName || star}'s Top Fans. Take it back!`, `/star/${encodeURIComponent(star)}`);
+        notify(f.user.id, 'overtaken', `${passer.name} just passed you for #${was} in ${starName || star}'s Top Fans. Take it back!`, `/star/${encodeURIComponent(star)}`);
       }
     }
     db.curRank[key] = i + 1;
@@ -270,6 +289,10 @@ function postView(p, viewer) {
   };
 }
 
+/* ---------- blocking ---------- */
+/** True when `owner` has blocked `other`. */
+const blocked = (owner, other) => !!owner && !!other && (db.blocks?.[owner] || []).includes(other);
+
 /* ---------- router ---------- */
 export const fanRouter = express.Router();
 /** Filled in by server/extras.js (levels, frames, pinned badges...). */
@@ -282,15 +305,31 @@ fanRouter.use(async (req, res, next) => {
 });
 
 const route = (fn) => async (req, res) => {
-  try {
-    const out = await fn(req, res);
-    if (req.uid && db.users[req.uid]?.invitedBy && !db.users[req.uid].referralPaid) settleReferral(req.uid);
-    if (redis) { await flushImages(); await flush(); }
-    if (out !== undefined) res.json(out);
-  } catch (e) {
-    res.status(e.status || 500).json({ error: e.message });
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const out = await fn(req, res);
+      if (req.uid && db.users[req.uid]?.invitedBy && !db.users[req.uid].referralPaid) settleReferral(req.uid);
+      if (redis) {
+        await flushImages();
+        if (!(await flush())) {
+          // Someone else saved first: reload their version and run this request again on top of it.
+          dirty = false;
+          await ensureFresh(true);
+          req.uid = userFromReq(req);
+          if (attempt < 4) continue;
+          throw err('StarLoop is busy right now. Please try again', 503);
+        }
+      }
+      if (out !== undefined) res.json(out);
+    } catch (e) {
+      if (dirty && redis) { dirty = false; await ensureFresh(true).catch(() => {}); } // drop half-done changes
+      res.status(e.status || 500).json({ error: e.message });
+    }
+    return;
   }
 };
+/** Who is signed in (for routes outside this router, e.g. fan chat rooms). */
+export async function whoIs(req) { await ensureFresh(); const id = userFromReq(req); return id ? publicUser(db.users[id]) : null; }
 const authed = (req) => { need(req.uid, 'Please sign in first', 401); return req.uid; };
 
 // ----- auth -----
@@ -311,7 +350,8 @@ fanRouter.post('/auth/signup', route(async (req) => {
   await limit(`signup:${ipOf(req)}`, 10, 3600, 'Too many new accounts from this network. Try again in an hour');
   const id = newId();
   const ref = clean(req.body?.ref, 20);
-  db.users[id] = { id, email, pass: hashPassword(pw), name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null };
+  db.users[id] = { id, email, pass: hashPassword(pw), name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null, net: netOf(req) };
+  await sendVerify(db.users[id]).catch(() => {});
   if (db.users[ref]) notify(ref, 'invite', `${name} joined StarLoop from your invite`, `/fan/${id}`, id);
   const token = newSession(id);
   save();
@@ -370,6 +410,47 @@ async function sendMail(to, subject, html, text) {
   });
   if (!r.ok) console.warn('reset email failed', r.status, (await r.text()).slice(0, 200));
 }
+
+/* ----- email verification (needs the email service, like password reset) ----- */
+const netOf = (req) => crypto.createHash('sha256').update(`net:${ipOf(req)}`).digest('hex').slice(0, 16);
+async function sendVerify(u) {
+  if (!mailReady() || u.verified) return;
+  const token = crypto.randomBytes(32).toString('hex');
+  db.verifies ||= {};
+  for (const [k, v] of Object.entries(db.verifies)) if (v.userId === u.id || new Date(v.expires) < new Date()) delete db.verifies[k];
+  db.verifies[crypto.createHash('sha256').update(token).digest('hex')] = { userId: u.id, expires: new Date(Date.now() + 3 * 864e5).toISOString() };
+  save();
+  const link = `${siteUrl()}/verify?token=${token}`;
+  await sendMail(u.email, 'Confirm your StarLoop email',
+    `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;color:#2b2145">
+      <h2 style="margin:0 0 12px">Welcome to StarLoop, ${escHtml(u.name)}!</h2>
+      <p>Confirm your email to unlock Stars rewards and invite bonuses.</p>
+      <p style="margin:24px 0"><a href="${link}" style="background:#7b4fd0;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:bold">Confirm my email</a></p>
+      <p style="font-size:13px;color:#6a5b7a">This link expires in 3 days. If you didn’t sign up, ignore this email.</p></div>`,
+    `Confirm your StarLoop email (expires in 3 days): ${link}`);
+}
+/** Real-money features need a confirmed email, once email sending is set up. */
+const emailOk = (uid) => !mailReady() || !!db.users[uid]?.verified;
+fanRouter.post('/auth/verify', route(async (req) => {
+  await limit(`verify:ip:${ipOf(req)}`, 30, 3600, 'Too many attempts. Try again in an hour');
+  const token = String(req.body?.token || '');
+  need(/^[a-f0-9]{64}$/.test(token), 'This link is invalid', 400);
+  const key = crypto.createHash('sha256').update(token).digest('hex');
+  const v = db.verifies?.[key];
+  need(v && new Date(v.expires) > new Date() && db.users[v.userId], 'This link has expired. Ask for a new one from your Profile', 400);
+  db.users[v.userId].verified = now();
+  delete db.verifies[key];
+  save();
+  return { ok: true };
+}));
+fanRouter.post('/auth/verify/resend', route(async (req) => {
+  const uid = authed(req);
+  need(mailReady(), 'Email isn’t set up yet', 503);
+  need(!db.users[uid].verified, 'Your email is already confirmed');
+  await limit(`verifysend:${uid}`, 3, 3600, 'We already sent a few emails. Check your inbox and spam folder');
+  await sendVerify(db.users[uid]);
+  return { ok: true };
+}));
 
 fanRouter.get('/auth/reset-available', route(() => ({ available: mailReady() })));
 
@@ -434,7 +515,7 @@ fanRouter.post('/auth/logout', route((req) => {
   return { ok: true };
 }));
 
-fanRouter.get('/me', route((req) => publicUser(db.users[authed(req)])));
+fanRouter.get('/me', route((req) => { const u = db.users[authed(req)]; return { ...publicUser(u), verified: !!u.verified, mailReady: mailReady() }; }));
 
 fanRouter.post('/me', route((req) => {
   const u = db.users[authed(req)];
@@ -515,7 +596,8 @@ fanRouter.post('/club/:starId/follow', route((req) => {
   return { following: i < 0, followers: list.length };
 }));
 
-fanRouter.post('/club/:starId/posts', route((req) => {
+fanRouter.post('/club/:starId/posts', route(async (req) => {
+  await limit(`post:${req.uid}`, 20, 3600, 'You’re posting a lot. Take a short break and try again later');
   const userId = authed(req), star = starKey(req.params.starId), { text, kind, image, goal, endsAt } = req.body || {};
   const t = clean(text, 1000);
   need(t || image, 'Write something or add a photo');
@@ -541,8 +623,10 @@ fanRouter.post('/club/:starId/posts', route((req) => {
 const findPost = (id) => { const p = db.posts.find((x) => x.id === id); need(p, 'Post not found', 404); return p; };
 const postLink = (p) => `/star/${encodeURIComponent(p.starId)}`;
 
-fanRouter.post('/posts/:id/comments', route((req) => {
+fanRouter.post('/posts/:id/comments', route(async (req) => {
   const userId = authed(req), p = findPost(req.params.id), t = clean(req.body?.text, 500);
+  await limit(`comment:${userId}`, 60, 3600, 'You’re commenting a lot. Take a short break');
+  need(!blocked(p.userId, userId), 'You can’t comment on this fan’s posts');
   need(t, 'Comment is empty');
   p.comments.push({ id: newId(), userId, text: t, at: now() });
   if (p.userId !== userId) award(userId, 'comment', p.id); // first comment on each post only
@@ -972,8 +1056,9 @@ fanRouter.get('/feed', route(async (req) => {
 /* ---------- release-day watch parties (live over Server-Sent Events) ---------- */
 const parties = new Map();
 const REACTIONS = ['🔥', '❤️', '😂', '😭', '👏', '🤯', '⭐', '🎉'];
-const partyRoom = (qid) => { if (!parties.has(qid)) parties.set(qid, { clients: new Set(), messages: [], poll: null }); return parties.get(qid); };
-const broadcast = (room, event, data) => { for (const c of room.clients) c.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+// Messages and reactions go through the shared bus; the running poll is kept in the database.
+const partyRoom = (qid) => { if (!parties.has(qid)) parties.set(qid, { qid, get poll() { return db.partyPolls?.[qid] || null; }, set poll(p) { (db.partyPolls ||= {})[qid] = p; save(); } }); return parties.get(qid); };
+const broadcast = (room, event, data) => publish(`party:${room.qid}`, event, data).catch(() => {});
 
 async function partyInfo(starId) {
   const star = await findStar(starId);
@@ -998,8 +1083,8 @@ fanRouter.get('/party/:starId', route(async (req) => {
   const room = film?.qid ? partyRoom(film.qid) : null;
   return {
     star: { id: star.id, name: star.name, image: star.image }, film, open, closesOn,
-    online: room?.clients.size || 0, canTalk: film ? canTalk(req.uid, film) : false,
-    messages: open && room ? room.messages.slice(-80) : [], poll: open && room ? pollView(room.poll, req.uid) : null,
+    online: film?.qid ? await online(`party:${film.qid}`).catch(() => 0) : 0, canTalk: film ? canTalk(req.uid, film) : false,
+    messages: open && room ? (await recent(`party:${film.qid}`, 120).catch(() => [])).filter((x) => x.event === 'message').map((x) => x.data).slice(-80) : [], poll: open && room ? pollView(room.poll, req.uid) : null,
     reactions: REACTIONS,
   };
 }));
@@ -1007,14 +1092,8 @@ fanRouter.get('/party/:starId', route(async (req) => {
 fanRouter.get('/party/:starId/stream', async (req, res) => {
   try {
     const { film, open } = await partyInfo(starKey(req.params.starId));
-    if (!open) return res.status(403).json({ error: 'The party opens on release day' });
-    const room = partyRoom(film.qid);
-    res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-    res.flushHeaders();
-    room.clients.add(res);
-    broadcast(room, 'presence', { online: room.clients.size });
-    const ping = setInterval(() => res.write(': ping\n\n'), 25000);
-    req.on('close', () => { clearInterval(ping); room.clients.delete(res); broadcast(room, 'presence', { online: room.clients.size }); });
+    if (!open) return res.status(403).json({ error: 'The party opens the day before release' });
+    await stream(req, res, `party:${film.qid}`, { presence: true });
   } catch (e) {
     res.status(e.status || 500).json({ error: e.message });
   }
@@ -1023,7 +1102,7 @@ fanRouter.get('/party/:starId/stream', async (req, res) => {
 async function openParty(req) {
   const uid = authed(req);
   const info = await partyInfo(starKey(req.params.starId));
-  need(info.open, 'The party opens on release day', 403);
+  need(info.open, 'The party opens the day before release', 403);
   need(canTalk(uid, info.film), 'Check in as Going or Watched to join the party', 403);
   return { uid, ...info, room: partyRoom(info.film.qid) };
 }
@@ -1032,12 +1111,9 @@ fanRouter.post('/party/:starId/message', route(async (req) => {
   const { uid, room } = await openParty(req);
   const text = clean(req.body?.text, 300);
   need(text, 'Message is empty');
-  const last = room.messages.filter((m) => m.user.id === uid).at(-1);
-  need(!last || Date.now() - new Date(last.at).getTime() > 1500, 'Slow down a little');
+  await limit(`party:${uid}`, 20, 60, 'Slow down a little');
   const msg = { id: newId(), user: publicUser(db.users[uid]), text, at: now() };
-  room.messages.push(msg);
-  if (room.messages.length > 300) room.messages.shift();
-  broadcast(room, 'message', msg);
+  await broadcast(room, 'message', msg);
   return msg;
 }));
 
@@ -1053,6 +1129,7 @@ fanRouter.post('/party/:starId/poll', route(async (req) => {
   const question = clean(req.body?.question, 120);
   const options = (Array.isArray(req.body?.options) ? req.body.options : []).map((o) => clean(o, 40)).filter(Boolean).slice(0, 4);
   need(question && options.length >= 2, 'Add a question and at least 2 options');
+  await limit(`react:${uid}`, 1, 1, 'ok').catch(() => {});
   need(!room.poll || Date.now() - new Date(room.poll.at).getTime() > 3 * 60_000, 'A poll is already running, try again in a few minutes');
   room.poll = { id: newId(), question, options, by: uid, votes: {}, at: now() };
   broadcast(room, 'poll', pollView(room.poll, null));
@@ -1064,7 +1141,7 @@ fanRouter.post('/party/:starId/vote', route(async (req) => {
   need(room.poll, 'No poll running');
   const i = Number(req.body?.option);
   need(Number.isInteger(i) && i >= 0 && i < room.poll.options.length, 'Invalid option');
-  room.poll.votes[uid] = i;
+  room.poll = { ...room.poll, votes: { ...room.poll.votes, [uid]: i } };
   broadcast(room, 'poll', pollView(room.poll, null));
   return pollView(room.poll, uid);
 }));
@@ -1073,8 +1150,7 @@ fanRouter.post('/party/:starId/vote', route(async (req) => {
    Direct messages between fans (persisted, live over SSE) + single post
    ===================================================================== */
 const convKey = (a, b) => [a, b].sort().join(':');
-const userStreams = new Map(); // uid -> Set(res)
-const pushTo = (uid, event, data) => { for (const r of userStreams.get(uid) || []) r.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+const pushTo = (uid, event, data) => publish(`dm:${uid}`, event, data).catch(() => {});
 
 function unreadIn(conv, uid) {
   const seen = db.dmRead?.[uid]?.[conv.key] || '';
@@ -1096,16 +1172,12 @@ fanRouter.get('/dm', route((req) => {
   return { conversations: list, unread: list.reduce((n, c) => n + c.unread, 0) };
 }));
 
-fanRouter.get('/dm/stream', (req, res) => {
+fanRouter.get('/dm/stream', async (req, res) => {
+  await ensureFresh().catch(() => {});
   const t = /^[a-f0-9]{64}$/.test(String(req.query.token || '')) ? String(req.query.token) : null;
   const s = t ? db.sessions[crypto.createHash('sha256').update(t).digest('hex')] : null;
   if (!s || !db.users[s.userId]) return res.status(401).json({ error: 'Please sign in first' });
-  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-  res.flushHeaders();
-  if (!userStreams.has(s.userId)) userStreams.set(s.userId, new Set());
-  userStreams.get(s.userId).add(res);
-  const ping = setInterval(() => res.write(': ping\n\n'), 25000);
-  req.on('close', () => { clearInterval(ping); userStreams.get(s.userId)?.delete(res); });
+  stream(req, res, `dm:${s.userId}`).catch(() => res.end());
 });
 
 fanRouter.get('/dm/:userId', route((req) => {
@@ -1124,9 +1196,11 @@ fanRouter.get('/dm/:userId', route((req) => {
   };
 }));
 
-fanRouter.post('/dm/:userId', route((req) => {
+fanRouter.post('/dm/:userId', route(async (req) => {
   const uid = authed(req), other = req.params.userId;
   need(db.users[other] && other !== uid, 'Fan not found', 404);
+  need(!blocked(other, uid) && !blocked(uid, other), 'You can’t message this fan');
+  await limit(`dm:${uid}`, 120, 3600, 'You’re sending a lot of messages. Take a short break');
   const text = clean(req.body?.text, 1000);
   need(text, 'Message is empty');
   db.dms ||= {};
@@ -1141,8 +1215,8 @@ fanRouter.post('/dm/:userId', route((req) => {
   const isNew = conv.messages.length === 1 || !conv.messages.slice(0, -1).some((m) => m.from === uid);
   if (isNew) notify(other, 'message', `${db.users[uid].name} sent you a message`, `/messages/${uid}`, uid);
   save();
-  pushTo(other, 'dm', { ...msg, mine: false, user: publicUser(db.users[uid]) });
-  pushTo(uid, 'dm', { ...msg, mine: true, to: other });
+  await pushTo(other, 'dm', { ...msg, mine: false, user: publicUser(db.users[uid]) });
+  await pushTo(uid, 'dm', { ...msg, mine: true, to: other });
   return { ...msg, mine: true };
 }));
 
@@ -1204,6 +1278,12 @@ function award(uid, kind, ref, note) {
 function settleReferral(uid) {
   const u = db.users[uid];
   if (!u?.invitedBy || u.referralPaid || !db.users[u.invitedBy] || !isActiveFan(uid)) return;
+  // Anti-farming: the friend must have confirmed their email (once email is set up), signed up from a
+  // different network than the inviter, and checked in on at least 2 different days.
+  if (!emailOk(uid)) return;
+  if (u.net && u.net === db.users[u.invitedBy].net) return;
+  const days = new Set(wallet(uid).ledger.filter((l) => l.kind === 'checkin').map((l) => String(l.at).slice(0, 10)));
+  if (days.size < 2) return;
   u.referralPaid = now();
   const inviter = u.invitedBy;
   const paidBefore = Object.values(db.users).filter((x) => x.invitedBy === inviter && x.referralPaid && x.id !== uid).length;
@@ -1245,13 +1325,28 @@ fanRouter.post('/stars/checkin', route((req) => {
 fanRouter.post('/stars/shared', route((req) => {
   const uid = authed(req);
   const what = clean(req.body?.what, 120) || 'card';
-  const got = award(uid, 'share', `${what}:${todayIST()}`, what.split(':')[0]);
-  save();
-  return { got, balance: wallet(uid).balance };
+  // Sharing itself earns nothing (it can't be checked). Stars come when a friend opens the link: /stars/visit.
+  void what;
+  return { got: 0, balance: wallet(uid).balance };
+}));
+
+// Someone opened a shared link (?by=<fan>): the sharer earns share Stars (max 5 a day),
+// once per visitor network per day, never for opening your own link.
+fanRouter.post('/stars/visit', route(async (req) => {
+  const by = clean(req.body?.by, 20); // the sharer (from ?sb=)
+  if (!db.users[by] || by === req.uid) return { ok: true };
+  const net = netOf(req);
+  if (net === db.users[by].net) return { ok: true };
+  await limit(`visit:${net}`, 20, 86400, 'ok');
+  const got = award(by, 'share', `visit:${net}:${todayIST()}`, 'A friend opened your link');
+  if (got) save();
+  return { ok: true };
 }));
 
 fanRouter.post('/stars/redeem', route((req) => {
   const uid = authed(req), w = wallet(uid);
+  need(emailOk(uid), 'Confirm your email first (check your inbox, or resend from Profile)');
+  need(Date.now() - new Date(db.users[uid].createdAt).getTime() > 3 * 864e5, 'Accounts can redeem 3 days after joining');
   need(redeemOpen(), 'This offer has ended');
   const upi = clean(req.body?.upi, 60).toLowerCase();
   need(/^[a-z0-9._-]{2,49}@[a-z][a-z0-9]{1,30}$/.test(upi), 'Enter a valid UPI ID, like name@okaxis');
@@ -1416,3 +1511,46 @@ export const core = {
   get db() { return db; }, save, notify, fanScores, publicUser, badgesFor, inviteStats, wallet, addStars, award, authed, route,
   clean, starKey, need, newId, now, todayIST, weekKey, weekStart, IST, isAdmin, saveImage, limit, ipOf, findPost, postView, rankAlerts, hypeOf,
 };
+
+/* ---------- report & block (any post, comment, fan or chat message) ---------- */
+fanRouter.post('/report', route(async (req) => {
+  const uid = authed(req);
+  await limit(`report:${uid}`, 20, 86400, 'You’ve sent a lot of reports today. Thanks — we’ll review them');
+  const kind = ['post', 'comment', 'user', 'message'].includes(req.body?.kind) ? req.body.kind : null;
+  need(kind, 'What are you reporting?');
+  const reason = ['spam', 'abuse', 'hate', 'sexual', 'fake', 'other'].includes(req.body?.reason) ? req.body.reason : 'other';
+  (db.reports ||= []).push({ id: newId(), by: uid, kind, target: clean(req.body?.target, 80), text: clean(req.body?.text, 300), reason, status: 'open', at: now() });
+  if (db.reports.length > 2000) db.reports.splice(0, db.reports.length - 2000);
+  save();
+  return { ok: true };
+}));
+fanRouter.post('/users/:id/block', route((req) => {
+  const uid = authed(req), other = req.params.id;
+  need(db.users[other] && other !== uid, 'Fan not found', 404);
+  const list = ((db.blocks ||= {})[uid] ||= []);
+  const i = list.indexOf(other);
+  if (i >= 0) list.splice(i, 1); else { list.push(other); (db.fanFollows[uid] ||= []).splice(0); db.fanFollows[uid] = (db.fanFollows[uid] || []).filter((x) => x !== other); }
+  save();
+  return { blocked: i < 0 };
+}));
+fanRouter.get('/blocks', route((req) => ({ ids: db.blocks?.[authed(req)] || [] })));
+fanRouter.get('/admin/reports', route((req) => {
+  need(isAdmin(req.uid), 'Admins only', 403);
+  return (db.reports || []).filter((r) => r.status === 'open').slice(-200).reverse().map((r) => ({ ...r, reporter: publicUser(db.users[r.by]) }));
+}));
+fanRouter.post('/admin/reports/:id', route((req) => {
+  need(isAdmin(req.uid), 'Admins only', 403);
+  const r = (db.reports || []).find((x) => x.id === req.params.id);
+  need(r, 'Not found', 404);
+  r.status = 'closed';
+  if (req.body?.remove) {
+    if (r.kind === 'post') db.posts = db.posts.filter((p) => p.id !== r.target);
+    if (r.kind === 'comment') db.posts.forEach((p) => { p.comments = p.comments.filter((c) => c.id !== r.target); });
+  }
+  if (req.body?.ban && db.users[r.kind === 'user' ? r.target : null]) {
+    for (const [k, sess] of Object.entries(db.sessions)) if (sess.userId === r.target) delete db.sessions[k];
+    db.users[r.target].banned = now();
+  }
+  save();
+  return { ok: true };
+}));

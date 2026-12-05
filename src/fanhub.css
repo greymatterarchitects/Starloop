@@ -337,3 +337,19 @@
   .ach__grid { grid-template-columns: repeat(2, 1fr); }
 }
 .alerts__type--otd { color: #e0592a; }
+
+/* ---- legal pages, report sheet ---- */
+.legal section { margin: 14px 0; }
+.legal h2 { font-size: 16px; margin: 0 0 4px; }
+.legal p { line-height: 1.55; color: var(--ink-2, #5b5170); }
+.legal__links { margin-top: 24px; font-size: 13px; }
+.report-sheet { padding: 18px; display: grid; gap: 10px; }
+.report-sheet h3 { margin: 0; }
+.report-sheet__list { display: grid; gap: 6px; }
+.report-sheet__list button { text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid #0001; background: #fff; font: inherit; cursor: pointer; }
+.report-sheet__list .report-sheet__block { color: #c0392b; font-weight: 600; }
+.verify-banner { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 14px; background: #fff6e0; font-size: 13px; margin: 10px 0; }
+.zone-toggle { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 16px; border: 1px solid #0001; background: #fff; font: inherit; font-weight: 700; cursor: pointer; margin: 10px 0; }
+.apost__report { background: none; border: 0; padding: 0 6px; color: inherit; opacity: .55; cursor: pointer; display: inline-flex; align-items: center; }
+.club-btn--icon { padding-inline: 12px; }
+.leaders-link { display: block; width: calc(100% - 32px); margin: 6px 16px 10px; padding: 11px 14px; border-radius: 14px; border: 0; background: linear-gradient(90deg,#fff1df,#ffe6f0); font: inherit; font-weight: 700; color: #6b3a12; text-align: left; cursor: pointer; }

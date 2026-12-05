@@ -40,11 +40,13 @@ async function page(req, res, d) {
     <meta property="og:title" content="${esc(d.title)}" /><meta property="og:description" content="${esc(d.desc)}" />
     <meta property="og:url" content="${esc(url)}" /><meta property="og:image" content="${esc(img)}" />
     <meta name="twitter:card" content="summary_large_image" />
+    ${d.noindex ? '<meta name="robots" content="noindex" />' : ''}
     ${d.ld ? `<script type="application/ld+json">${JSON.stringify(d.ld).replace(/</g, '\\u003c')}</script>` : ''}`;
   const out = html.replace(/<title>[\s\S]*?<\/title>/, head).replace('<div id="root"></div>', `<div id="root"><main class="seo-shell">${d.body}</main></div>`);
-  res.set('Cache-Control', `public, max-age=0, s-maxage=${d.cache || 300}, stale-while-revalidate=86400`).type('html').send(out);
+  res.status(d.status || 200).set('Cache-Control', `public, max-age=0, s-maxage=${d.cache || 300}, stale-while-revalidate=86400`).type('html').send(out);
 }
-const generic = (req, res) => page(req, res, { title: 'StarLoop – Stars · Movies · Fan Clubs', desc: 'Live star rankings, fan clubs, Star vs Star battles and release countdowns.', body: '<h1>StarLoop</h1>', cache: 120 });
+// Unknown pages: still open the app (it shows its own message), but tell search engines to skip them.
+const generic = (req, res, status = 200) => page(req, res, { noindex: true, status, title: 'StarLoop – Stars · Movies · Fan Clubs', desc: 'Live star rankings, fan clubs, Star vs Star battles and release countdowns.', body: '<h1>StarLoop</h1>', cache: 120 });
 const list = (items) => (items.length ? `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : '');
 
 seoRouter.get('/star/:id', async (req, res, next) => {
@@ -94,7 +96,7 @@ seoRouter.get('/fan/:id', async (req, res, next) => {
   try {
     await ensureFresh().catch(() => {});
     const f = seoFan(req.params.id);
-    if (!f) return generic(req, res);
+    if (!f) return generic(req, res, 404);
     await page(req, res, {
       title: `${f.name} (@${f.handle}) – Level ${f.level} fan | StarLoop`,
       desc: `${f.name} is a level ${f.level} fan on StarLoop with ${f.points} fan points${f.clubs[0] ? `, #${f.clubs[0].rank} in ${f.clubs[0].starName}’s club` : ''}. ${f.bio || ''}`.trim().slice(0, 300),

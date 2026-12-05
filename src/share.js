@@ -6,6 +6,8 @@
 const GRAD = ['#7c9dff', '#d08bff', '#ff8ec7', '#ffb07f'];
 
 export function shareLink(kind, id = '', params = {}) {
+  const me = (() => { try { return JSON.parse(localStorage.getItem('starloop:session'))?.user?.id; } catch { return null; } })();
+  if (me && params.sb === undefined) params = { ...params, sb: me };
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v != null && v !== '')).toString();
   return `${location.origin}/s/${kind}/${encodeURIComponent(id || '_')}${qs ? `?${qs}` : ''}`;
 }

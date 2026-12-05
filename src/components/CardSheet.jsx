@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Share2, X } from 'lucide-react';
 import { downloadBlob, shareOut } from '../share.js';
-import { fanPost } from '../fan.js';
+import { fanPost, withBy } from '../fan.js';
 
 /** Preview a generated card, then share it (native sheet / WhatsApp) or save it. */
 export default function CardSheet({ title, make, text, url, filename = 'starloop.png', onClose }) {
@@ -15,7 +15,7 @@ export default function CardSheet({ title, make, text, url, filename = 'starloop
     return () => { alive = false; if (u) URL.revokeObjectURL(u); };
   }, []);
   const share = async () => {
-    const r = await shareOut({ blob, text, url, filename });
+    const r = await shareOut({ blob, text, url: url && withBy(url), filename });
     if (r !== 'cancelled') fanPost('/api/fans/stars/shared', { what: title }).catch(() => {});
   };
   return createPortal(

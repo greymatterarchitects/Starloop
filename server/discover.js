@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { cached, chunk, getJson, limiter } from './util.js';
 import { DATA_DIR } from './paths.js';
 
-const CACHE_FILE = path.join(DATA_DIR, 'cache', 'discovered.json');
+const CACHE_FILE = path.join(DATA_DIR, 'cache', 'discovered2.json');
 
 const H = 3600_000;
 const UA = { 'User-Agent': 'StarLoop/1.0 (local development app)' };
@@ -31,6 +31,8 @@ async function sparql(q) {
 const PROJECTS = { en: null, hi: 'bollywood', te: 'tollywood', ta: 'kollywood', kn: 'sandalwood', ml: 'mollywood' };
 const LANG_TO_IND = { Q8097: 'tollywood', Q5885: 'kollywood', Q33673: 'sandalwood', Q36236: 'mollywood', Q1568: 'bollywood' };
 const INDIA = 'Q668';
+// People Wikidata lists as actors who aren't really film stars fans follow (trend for other reasons).
+const NOT_STARS = new Set(['Shakira_Caine']);
 // actor, film actor, television actor, film director, playback singer, voice actor
 const OCCUPATIONS = ['Q33999', 'Q10800557', 'Q10798782', 'Q2526255', 'Q2643890', 'Q2405480'];
 
@@ -51,6 +53,7 @@ async function classify(project, articles) {
     const q = `SELECT ?a ?p ?en (GROUP_CONCAT(DISTINCT ?c;separator=",") AS ?cs) (GROUP_CONCAT(DISTINCT ?l;separator=",") AS ?ls) WHERE {
       VALUES ?a { ${vals} } ?a schema:about ?p. ?p wdt:P31 wd:Q5; wdt:P106 ?o. VALUES ?o { ${OCCUPATIONS.map((o) => `wd:${o}`).join(' ')} }
       FILTER NOT EXISTS { ?p wdt:P570 ?died }
+      ?p wikibase:sitelinks ?sl. FILTER(?sl >= 25)
       OPTIONAL { ?p wdt:P27 ?c } OPTIONAL { ?p wdt:P1412 ?l }
       ?en schema:about ?p; schema:isPartOf <https://en.wikipedia.org/>.
     } GROUP BY ?a ?p ?en`;
@@ -81,7 +84,7 @@ function industryFor(project, person) {
 
 /** { industryId: [{ title, name, views }] } – people trending on Wikipedia over the last 3 days. */
 export async function discoveredStars() {
-  return cached('discovered', 6 * H, async () => {
+  return cached('discovered2', 6 * H, async () => {
     try {
       const disk = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
       if (Date.now() - disk.at < 6 * H) return disk.data;
@@ -97,6 +100,7 @@ export async function discoveredStars() {
       const top = [...views].sort((a, b) => b[1] - a[1]).slice(0, 600).map(([article, v]) => ({ article, views: v }));
       const found = await classify(project, top);
       for (const p of found) {
+        if (NOT_STARS.has(p.enTitle)) continue;
         const ind = industryFor(project, p);
         if (!ind) continue;
         const v = views.get(p.local) || 0;

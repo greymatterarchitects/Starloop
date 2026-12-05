@@ -402,9 +402,25 @@ fanRouter.post('/club/:starId/release/:qid/photo', route((req) => {
 }));
 
 /* ----- films (public pages with ratings & reviews) ----- */
-fanRouter.get('/film/:qid', route((req, res) => {
-  const c = D().checkins[clean(req.params.qid, 20)];
-  need(c, 'We don’t have this film yet', 404);
+// Films nobody has checked in to yet: basic facts from Wikidata, so the page never dead-ends.
+const wdFilm = (qid) => cached(`wdfilm:${qid}`, 7 * 86400, async () => {
+  const r = await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`, { headers: { 'User-Agent': 'StarLoop/1.0 (fan app)' }, signal: AbortSignal.timeout(6000) });
+  if (!r.ok) return null;
+  const e = (await r.json()).entities?.[qid];
+  if (!e) return null;
+  const date = e.claims?.P577?.map((c) => c.mainsnak?.datavalue?.value?.time).filter(Boolean).sort()[0];
+  return { title: e.labels?.en?.value || qid, description: e.descriptions?.en?.value || '', date: date ? date.slice(1, 11).replace(/-00/g, '-01') : null };
+});
+fanRouter.get('/film/:qid', route(async (req, res) => {
+  const qid = clean(req.params.qid, 20);
+  const c = D().checkins[qid];
+  if (!c) {
+    need(/^Q\d+$/.test(qid), 'We don’t have this film yet', 404);
+    const w = await within(wdFilm(qid), 7000, null).catch(() => null);
+    need(w, 'We don’t have this film yet', 404);
+    res.set('Cache-Control', 'public, max-age=300, s-maxage=3600');
+    return { qid, ...w, poster: null, star: null, going: 0, watched: 0, fdfs: 0, rating: null, ratings: 0, dist: [0, 0, 0, 0, 0], reviews: [], photos: [], hype: { score: 0, label: 'Quiet' }, fresh: true };
+  }
   res.set('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=86400');
   const fans = Object.entries(c.fans);
   const ratings = fans.map(([, f]) => f.rating).filter(Boolean);

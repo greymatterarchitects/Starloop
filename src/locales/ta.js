@@ -17,7 +17,7 @@ export default {
   'Top Fans': 'டாப் ரசிகர்கள்', 'You': 'நீங்கள்', 'All': 'அனைத்தும்', 'Photos': 'புகைப்படங்கள்', 'By Fans': 'ரசிகர்களால்', 'Fan Art of the Week': 'இந்த வார ரசிகர் ஓவியம்',
   'Now in cinemas': 'இப்போது திரையரங்குகளில்', 'Next release': 'அடுத்த வெளியீடு', 'Announced': 'அறிவிக்கப்பட்டது', 'No upcoming release announced yet': 'இன்னும் வெளியீடு அறிவிக்கப்படவில்லை',
   '{n} going': '{n} பேர் செல்கிறார்கள்', '{n} watched': '{n} பேர் பார்த்தார்கள்', 'I’m going': 'நான் போகிறேன்', 'Going': 'போகிறேன்', 'Watched it': 'பார்த்தேன்',
-  'Join the watch party': 'வாட்ச் பார்ட்டியில் சேர்', 'Watch party opens on release day': 'வெளியீட்டு நாளில் வாட்ச் பார்ட்டி திறக்கும்',
+  'Join the watch party': 'வாட்ச் பார்ட்டியில் சேர்', 
   '{n} in the FDFS gang': 'FDFS கும்பலில் {n} பேர்', "I'm going FDFS": 'நான் FDFS போகிறேன்', 'Theatre selfie frame': 'தியேட்டர் செல்ஃபி ஃப்ரேம்',
   'Which city loves {name} most?': '{name} ஐ எந்த நகரம் அதிகம் நேசிக்கிறது?', '{n} fans': '{n} ரசிகர்கள்',
   'No cities yet. Put yours on the board first.': 'இன்னும் நகரங்கள் இல்லை. முதலில் உங்கள் நகரைச் சேருங்கள்.',

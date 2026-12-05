@@ -29,6 +29,8 @@ function useFanData(url, deps = []) {
 }
 
 export default function StarClub() {
+  const [zoneOpen, setZoneOpen] = useState(() => /[?&](zone|squad)=/.test(location.search) || localStorage.getItem('starloop:zoneOpen') === '1');
+  const ZoneToggle = () => <button type="button" className="zone-toggle" aria-expanded={zoneOpen} onClick={() => { localStorage.setItem('starloop:zoneOpen', zoneOpen ? '0' : '1'); setZoneOpen(!zoneOpen); }}><span>🔥 Fan zone · wars, squads, contests</span><span>{zoneOpen ? '▲' : '▼'}</span></button>;
   const { id } = useParams();
   const nav = useNavigate();
   useT();
@@ -128,7 +130,8 @@ export default function StarClub() {
           <ReleaseCard starId={id} star={s} fan={fan} act={act} onParty={() => nav(`/party/${enc(id)}`)} />
         </div>
         {s && <BirthdayWall star={s} fan={fan} act={act} />}
-        {s && <ClubZone starId={id} star={s} fan={fan} act={act} photos={photos.filter((p) => !p.href).map((p) => p.src).concat(photos.filter((p) => p.href).map((p) => p.src))} onCompose={(k) => act(async () => { setComposerKind(k); setComposer(true); })} />}
+        {s && <ZoneToggle />}
+        {s && zoneOpen && <ClubZone starId={id} star={s} fan={fan} act={act} photos={photos.filter((p) => !p.href).map((p) => p.src).concat(photos.filter((p) => p.href).map((p) => p.src))} onCompose={(k) => act(async () => { setComposerKind(k); setComposer(true); })} />}
 
         {club?.artTop?.length > 0 && (
           <>

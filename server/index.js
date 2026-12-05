@@ -7,7 +7,8 @@ import { allStars, findStar, industryStars, movies, searchWiki, yearlyViews } fr
 import { news } from './news.js';
 import { cached, within } from './util.js';
 import { socialFollowers } from './facts.js';
-import { ensureFresh, fanBase, fanRouter, readImage, UPLOADS } from './fans.js';
+import { core, ensureFresh, fanBase, fanRouter, readImage, UPLOADS, whoIs } from './fans.js';
+import { online, publish, recent, stream } from './bus.js';
 import { redis, storageEnvNames, storageKind } from './storage.js';
 import { tmdbEnabled } from './portraits.js';
 import { bestPortrait } from './commons.js';
@@ -248,41 +249,40 @@ app.get('/api/search', wrap(async (req) => {
   return [...local, ...wiki].slice(0, 10);
 }));
 
-// ---- Fan chat: real-time rooms over Server-Sent Events (messages live in server memory). ----
-const rooms = new Map();
-const room = (id) => {
-  if (!rooms.has(id)) rooms.set(id, { messages: [], clients: new Set() });
-  return rooms.get(id);
-};
+// ---- Fan chat rooms: signed-in fans only, rate limited, shared across servers via the bus. ----
 const roomId = (x) => String(x).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 40);
+const ROOMS = ['all', ...INDUSTRY_IDS];
+const BAD = /\b(f+u+c+k+\w*|bitch\w*|bastard|madarchod|behenchod|bhenchod|chutiya|randi|gandu)\b/gi;
 
-app.get('/api/chat/rooms', (req, res) =>
-  res.json(['all', ...INDUSTRY_IDS].map((id) => {
-    const r = room(id);
-    return { id, label: id === 'all' ? 'StarLoop Lounge' : `${INDUSTRIES[id].label} Fans`, online: r.clients.size, messages: r.messages.length, last: r.messages.at(-1) || null };
-  })),
+app.get('/api/chat/rooms', async (req, res) =>
+  res.json(await Promise.all(ROOMS.map(async (id) => {
+    const items = (await recent(`chat:${id}`, 100).catch(() => [])).filter((x) => x.event === 'message');
+    return { id, label: id === 'all' ? 'StarLoop Lounge' : `${INDUSTRIES[id].label} Fans`, online: await online(`chat:${id}`).catch(() => 0), messages: items.length, last: items.at(-1)?.data || null };
+  }))),
 );
 
-app.get('/api/chat/:room/stream', (req, res) => {
-  const r = room(roomId(req.params.room));
-  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-  res.flushHeaders();
-  res.write(`event: init\ndata: ${JSON.stringify(r.messages.slice(-100))}\n\n`);
-  r.clients.add(res);
-  const ping = setInterval(() => res.write(': ping\n\n'), 25000);
-  req.on('close', () => { clearInterval(ping); r.clients.delete(res); });
+app.get('/api/chat/:room/stream', async (req, res) => {
+  const ch = `chat:${roomId(req.params.room)}`;
+  const init = (await recent(ch, 100).catch(() => [])).filter((x) => x.event === 'message').map((x) => x.data);
+  await stream(req, res, ch, { presence: true, init: (r) => { if (!req.get('last-event-id')) r.write(`event: init
+data: ${JSON.stringify(init)}
+
+`); } });
 });
 
-app.post('/api/chat/:room', (req, res) => {
-  const name = String(req.body?.name || '').trim().slice(0, 30);
-  const text = String(req.body?.text || '').trim().slice(0, 500);
-  if (!name || !text) return res.status(400).json({ error: 'name and text required' });
-  const r = room(roomId(req.params.room));
-  const msg = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name, text, at: new Date().toISOString() };
-  r.messages.push(msg);
-  if (r.messages.length > 500) r.messages.shift();
-  for (const c of r.clients) c.write(`event: message\ndata: ${JSON.stringify(msg)}\n\n`);
-  res.json(msg);
+app.post('/api/chat/:room', async (req, res) => {
+  try {
+    const me = await whoIs(req);
+    if (!me) return res.status(401).json({ error: 'Sign in to chat' });
+    const id = roomId(req.params.room);
+    if (!ROOMS.includes(id)) return res.status(404).json({ error: 'Room not found' });
+    const text = String(req.body?.text || '').trim().slice(0, 500).replace(BAD, (w) => '*'.repeat(w.length));
+    if (!text) return res.status(400).json({ error: 'Message is empty' });
+    await core.limit(`chat:${me.id}`, 15, 60, 'Slow down a little');
+    const msg = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: me.name, userId: me.id, avatar: me.avatar || null, text, at: new Date().toISOString() };
+    await publish(`chat:${id}`, 'message', msg);
+    res.json(msg);
+  } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 
 // Production: serve the built React app.

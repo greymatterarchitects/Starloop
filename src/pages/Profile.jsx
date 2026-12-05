@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useFan } from '../fan.js';
+import { fanGet, fanPost, useFan } from '../fan.js';
 import { Heart, Trash2 } from 'lucide-react';
 import { useLocal } from '../api.js';
 import { Avatar, BellButton, BottomNavHome, Logo } from '../components/ui.jsx';
@@ -15,11 +15,14 @@ import InstallPrompt from '../components/InstallPrompt.jsx';
 import { LANGS, setLang, useT } from '../i18n.js';
 
 export default function Profile() {
+  const fan = useFan();
   const [me, setMe] = useLocal('starloop:me', { name: '', favorite: null });
   const [follows, setFollows] = useLocal('starloop:follows', []);
-  const [name, setName] = useState(me.name);
+  const [acct, setAcct] = useState(null);
+  const [sent, setSent] = useState('');
+  useEffect(() => { if (fan.registered) fanGet('/api/fans/me').then(setAcct).catch(() => {}); }, [fan.registered]);
+  const resend = () => fanPost('/api/fans/auth/verify/resend').then(() => setSent('Sent! Check your inbox and spam folder.')).catch((e) => setSent(e.message));
   const nav = useNavigate();
-  const fan = useFan();
   const [auth, setAuth] = useState(false);
   const { t, lang } = useT();
 
@@ -27,12 +30,9 @@ export default function Profile() {
     <div className="page page--home">
       <header className="topbar"><Logo /><div className="topbar__right"><BellButton /></div></header>
       <section className="card profile">
-        <span className="ring ring--sunset"><Avatar src={me.favorite?.image} name={me.name || 'You'} size={84} /></span>
-        <form onSubmit={(e) => { e.preventDefault(); setMe({ ...me, name: name.trim() }); }}>
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your display name" maxLength={30} />
-          <button className="btn-plum" type="submit">Save</button>
-        </form>
-        <p className="page-sub">Your profile is stored only in this browser.</p>
+        <span className="ring ring--sunset"><Avatar src={fan.registered ? fan.me.avatar || me.favorite?.image : me.favorite?.image} name={fan.registered ? fan.me.name : 'Guest'} size={84} /></span>
+        <b style={{ fontSize: 20 }}>{fan.registered ? fan.me.name : 'Guest fan'}</b>
+        {fan.registered && <Link to={`/fan/${fan.id}`} className="page-sub">Edit name and photo on your fan profile</Link>}
       </section>
 
       <div className="profile-auth">
@@ -49,6 +49,9 @@ export default function Profile() {
           </>
         )}
       </div>
+      {acct && acct.mailReady && !acct.verified && (
+        <div className="verify-banner"><span>{sent || 'Confirm your email to unlock Stars rewards and invite bonuses.'}</span>{!sent && <button className="club-btn" onClick={resend}>Resend email</button>}</div>
+      )}
       <FanHub fan={fan} />
       <section className="lang-pick">
         <b>{t('Language')}</b>
@@ -63,6 +66,7 @@ export default function Profile() {
       <CreatorCard fan={fan} />
       <InstallPrompt compact />
       <AccountSecurity fan={fan} />
+      <p className="legal__links" style={{ textAlign: 'center' }}><Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link></p>
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
 
       <h2 className="sec-title">Following ({follows.length})</h2>

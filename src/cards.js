@@ -71,7 +71,7 @@ export async function idCard(s) {
   const W = 1080, H = 1350, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), ctx = c.getContext('2d');
   await fonts();
   const url = `${location.origin}/fan/${s.id}`;
-  const [logo, av, qr] = await Promise.all([loadImg('/logo.png'), loadImg(s.avatar || s.clubs?.[0]?.starImage), qrDataUrl(url).then(loadImg)]);
+  const [logo, av, qr] = await Promise.all([loadImg('/logo.png'), loadImg(s.avatar), qrDataUrl(url).then(loadImg)]);
   softBg(ctx, W, H);
   ctx.save(); ctx.shadowColor = 'rgba(80,40,140,.25)'; ctx.shadowBlur = 50; ctx.shadowOffsetY = 20;
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(90, 150, W - 180, H - 300, 60); ctx.fill(); ctx.restore();

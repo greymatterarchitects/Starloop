@@ -44,6 +44,7 @@ export default function Discover() {
 
       <h1 className="disc-title">Clubs</h1>
       <p className="disc-sub">Fan clubs · Live updates · Behind the Scenes</p>
+      <button type="button" className="leaders-link" onClick={() => nav('/leaders')}>🏆 Leaderboards · top fans and clubs this week</button>
 
       <Chips variant="disc" items={[['all', 'All'], ...chips]} value={industry} onChange={setIndustry} />
 

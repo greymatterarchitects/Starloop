@@ -34,7 +34,7 @@ export default function Party() {
   useEffect(() => {
     if (!info?.open) return;
     const es = new EventSource(`/api/fans/party/${enc(id)}/stream`);
-    es.addEventListener('message', (e) => setMsgs((m) => [...m.slice(-200), JSON.parse(e.data)]));
+    es.addEventListener('message', (e) => { const x = JSON.parse(e.data); setMsgs((m) => (m.some((y) => y.id === x.id) ? m : [...m.slice(-200), x])); });
     es.addEventListener('poll', (e) => { const p = JSON.parse(e.data); setPoll((old) => ({ ...p, mine: old?.id === p.id ? old.mine : null })); });
     es.addEventListener('presence', (e) => setOnline(JSON.parse(e.data).online));
     es.addEventListener('reaction', (e) => {
@@ -64,7 +64,7 @@ export default function Party() {
         <div className="party-head__title">
           <small><PartyPopper size={12} /> Watch party</small>
           <b>{film?.title || <Skel w={120} h={16} />}</b>
-          {info && <span>{info.star.name} · <Users size={11} /> {online} here</span>}
+          {info && <span>{info.star.name}{info.open && <> · <Users size={11} /> {online} here</>}</span>}
         </div>
         {film?.poster ? <img className="party-head__poster" src={sized(film.poster, 120)} alt="" referrerPolicy="no-referrer" /> : <span />}
       </header>
@@ -72,7 +72,7 @@ export default function Party() {
       {info && !info.open && (
         <div className="party-locked">
           <Lock size={28} />
-          <b>{film ? 'The party opens on release day' : 'No release to celebrate yet'}</b>
+          <b>{film ? 'The party opens the day before release' : 'No release to celebrate yet'}</b>
           {film?.date && <p>{film.title} releases {new Date(film.date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}. Check in as “Going” in {info.star.name}’s club so you can join the chat, reactions and polls.</p>}
           <button className="club-btn club-btn--primary" onClick={() => nav(`/star/${enc(id)}`)}>Go to the club</button>
         </div>

@@ -17,7 +17,7 @@ export default {
   'Top Fans': 'ടോപ് ആരാധകർ', 'You': 'നിങ്ങൾ', 'All': 'എല്ലാം', 'Photos': 'ഫോട്ടോകൾ', 'By Fans': 'ആരാധകരുടേത്', 'Fan Art of the Week': 'ഈ ആഴ്ചത്തെ ഫാൻ ആർട്ട്',
   'Now in cinemas': 'ഇപ്പോൾ തിയേറ്ററുകളിൽ', 'Next release': 'അടുത്ത റിലീസ്', 'Announced': 'പ്രഖ്യാപിച്ചു', 'No upcoming release announced yet': 'ഇതുവരെ റിലീസ് പ്രഖ്യാപിച്ചിട്ടില്ല',
   '{n} going': '{n} പേർ പോകുന്നു', '{n} watched': '{n} പേർ കണ്ടു', 'I’m going': 'ഞാൻ പോകുന്നു', 'Going': 'പോകുന്നു', 'Watched it': 'കണ്ടു',
-  'Join the watch party': 'വാച്ച് പാർട്ടിയിൽ ചേരൂ', 'Watch party opens on release day': 'റിലീസ് ദിവസം വാച്ച് പാർട്ടി തുറക്കും',
+  'Join the watch party': 'വാച്ച് പാർട്ടിയിൽ ചേരൂ', 
   '{n} in the FDFS gang': 'FDFS ഗ്യാങ്ങിൽ {n} പേർ', "I'm going FDFS": 'ഞാൻ FDFS ന് പോകുന്നു', 'Theatre selfie frame': 'തിയേറ്റർ സെൽഫി ഫ്രെയിം',
   'Which city loves {name} most?': '{name} നെ ഏറ്റവും സ്നേഹിക്കുന്ന നഗരം ഏത്?', '{n} fans': '{n} ആരാധകർ',
   'No cities yet. Put yours on the board first.': 'ഇതുവരെ നഗരങ്ങളില്ല. ആദ്യം നിങ്ങളുടെ നഗരം ചേർക്കൂ.',

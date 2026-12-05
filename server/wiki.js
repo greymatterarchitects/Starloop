@@ -256,7 +256,11 @@ export async function industryStars(id, scope = 'global') {
 
 export async function allStars(scope = 'global') {
   const lists = await Promise.all(INDUSTRY_IDS.map((id) => industryStars(id, scope)));
-  return lists.flat().sort((a, b) => b.score - a.score || b.weeklyViews - a.weeklyViews).map((r, i) => ({ ...r, rank: i + 1 }));
+  // Mix industries fairly: each industry's #1s first, then #2s… (otherwise Hollywood's huge
+  // worldwide view counts fill the whole "All" list).
+  return lists.flatMap((l) => l.map((r, i) => ({ r, tier: i })))
+    .sort((a, b) => a.tier - b.tier || b.r.score - a.r.score || b.r.weeklyViews - a.r.weeklyViews)
+    .map(({ r }, i) => ({ ...r, rank: i + 1 }));
 }
 
 export async function findStar(id) {

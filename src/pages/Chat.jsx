@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, MessageSquareMore, Send } from 'lucide-react';
-import { timeAgo, useApi, useLocal } from '../api.js';
+import { timeAgo, useApi } from '../api.js';
+import { fanPost, useFan } from '../fan.js';
+import AuthSheet from '../components/AuthSheet.jsx';
 import { Avatar, BottomNavDiscover, Logo, ProfileAvatar, Skel } from '../components/ui.jsx';
 
 export default function Chat() {
@@ -32,17 +34,20 @@ export default function Chat() {
 export function ChatRoom() {
   const { room } = useParams();
   const nav = useNavigate();
-  const [me, setMe] = useLocal('starloop:me', { name: '', favorite: null });
+  const fan = useFan();
+  const { id: myId, me } = fan;
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
-  const [name, setName] = useState(me.name);
+  const [err, setErr] = useState('');
+  const [auth, setAuth] = useState(false);
   const [live, setLive] = useState(false);
   const end = useRef();
 
   useEffect(() => {
     const es = new EventSource(`/api/chat/${room}/stream`);
     es.addEventListener('init', (e) => { setMsgs(JSON.parse(e.data)); setLive(true); });
-    es.addEventListener('message', (e) => setMsgs((m) => [...m, JSON.parse(e.data)]));
+    es.addEventListener('message', (e) => { const x = JSON.parse(e.data); setMsgs((m) => (m.some((y) => y.id === x.id) ? m : [...m, x].slice(-200))); });
+    es.onopen = () => setLive(true);
     es.onerror = () => setLive(false);
     return () => es.close();
   }, [room]);
@@ -50,10 +55,10 @@ export function ChatRoom() {
 
   const send = async (e) => {
     e.preventDefault();
-    if (!me.name) { if (name.trim()) setMe({ ...me, name: name.trim() }); return; }
+    if (!myId) { setAuth(true); return; }
     if (!text.trim()) return;
-    await fetch(`/api/chat/${room}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: me.name, text }) });
-    setText('');
+    try { await fanPost(`/api/chat/${room}`, { text }); setText(''); setErr(''); }
+    catch (x) { if (x.status === 401) setAuth(true); else setErr(x.message); }
   };
 
   return (
@@ -64,21 +69,23 @@ export function ChatRoom() {
       <div className="msgs">
         {msgs.length === 0 && <p className="empty">No messages yet. Say hi 👋</p>}
         {msgs.map((m) => (
-          <div key={m.id} className={`msg ${m.name === me.name ? 'msg--me' : ''}`}>
-            <Avatar name={m.name} size={30} />
+          <div key={m.id} className={`msg ${m.userId && m.userId === myId ? 'msg--me' : ''}`}>
+            {m.userId ? <Link to={`/fan/${m.userId}`}><Avatar name={m.name} src={m.avatar} size={30} /></Link> : <Avatar name={m.name} size={30} />}
             <div><small>{m.name} · {timeAgo(m.at)}</small><p>{m.text}</p></div>
           </div>
         ))}
         <div ref={end} />
       </div>
       <form className="composer" onSubmit={send}>
-        {me.name ? (
+        {myId ? (
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={`Message as ${me.name}…`} maxLength={500} />
         ) : (
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Pick a display name to join" maxLength={30} />
+          <input readOnly onFocus={() => setAuth(true)} placeholder="Sign in to join the chat" />
         )}
         <button aria-label="Send"><Send size={20} /></button>
       </form>
+      {err && <p className="empty" role="alert">{err}</p>}
+      {auth && <AuthSheet fan={fan} initialMode="login" onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
     </div>
   );
 }

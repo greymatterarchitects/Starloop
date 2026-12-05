@@ -37,6 +37,8 @@ async function describe(kind, id, q) {
 ogRouter.get('/s/:kind/:id', async (req, res) => {
   const { kind } = req.params, id = req.params.id === '_' ? '' : req.params.id;
   const d = await describe(kind, id, req.query);
+  // Keep the sharer's id (?sb=) so they earn Stars when this visitor lands in the app.
+  if (/^[a-f0-9]{16}$/.test(String(req.query.sb || ''))) d.path += `${d.path.includes('?') ? '&' : '?'}sb=${req.query.sb}`;
   const origin = `${req.protocol}://${req.get('host')}`;
   const qs = new URLSearchParams(Object.entries(req.query).map(([k, v]) => [k, clean(v)])).toString();
   const img = `${origin}/api/og/${encodeURIComponent(kind)}/${encodeURIComponent(id || '_')}.png${qs ? `?${qs}` : ''}`;

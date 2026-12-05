@@ -9,6 +9,7 @@ import FeedCard from '../components/FeedCard.jsx';
 import { ACH_ICONS } from '../components/FanHub.jsx';
 import { sized } from '../img.js';
 import { BadgeCheck, Megaphone as CreatorIcon, Shield, X } from 'lucide-react';
+import ReportButton from '../components/ReportButton.jsx';
 
 const BADGE_ICONS = { palette: Palette, pen: PenLine, ticket: Ticket, megaphone: Megaphone, brain: Brain, message: MessagesSquare, crown: Crown, cake: Cake, flag: Flag, users: UsersRound };
 
@@ -91,6 +92,7 @@ export default function FanProfile() {
             <>
               <button className={`club-btn club-btn--primary ${p?.following ? 'is-on' : ''}`} onClick={follow}>{p?.following ? 'Following' : 'Follow'}</button>
               <button className="club-btn" onClick={() => act(async () => nav(`/messages/${id}`))}><MessageCircle size={14} /> Message</button>
+              <ReportButton kind="user" target={id} blockId={id} label="" className="club-btn club-btn--icon" />
             </>
           )}
           <button className="club-btn" onClick={() => setShowClubs((v) => !v)}>Clubs · {p?.stats.clubs ?? 0}</button>

@@ -17,7 +17,7 @@ export default {
   'Top Fans': 'ಟಾಪ್ ಅಭಿಮಾನಿಗಳು', 'You': 'ನೀವು', 'All': 'ಎಲ್ಲಾ', 'Photos': 'ಫೋಟೋಗಳು', 'By Fans': 'ಅಭಿಮಾನಿಗಳಿಂದ', 'Fan Art of the Week': 'ಈ ವಾರದ ಫ್ಯಾನ್ ಆರ್ಟ್',
   'Now in cinemas': 'ಈಗ ಚಿತ್ರಮಂದಿರಗಳಲ್ಲಿ', 'Next release': 'ಮುಂದಿನ ಬಿಡುಗಡೆ', 'Announced': 'ಘೋಷಿಸಲಾಗಿದೆ', 'No upcoming release announced yet': 'ಇನ್ನೂ ಯಾವುದೇ ಬಿಡುಗಡೆ ಘೋಷಿಸಿಲ್ಲ',
   '{n} going': '{n} ಹೋಗುತ್ತಿದ್ದಾರೆ', '{n} watched': '{n} ನೋಡಿದ್ದಾರೆ', 'I’m going': 'ನಾನು ಹೋಗುತ್ತಿದ್ದೇನೆ', 'Going': 'ಹೋಗುತ್ತಿದ್ದೇನೆ', 'Watched it': 'ನೋಡಿದೆ',
-  'Join the watch party': 'ವಾಚ್ ಪಾರ್ಟಿಗೆ ಸೇರಿ', 'Watch party opens on release day': 'ಬಿಡುಗಡೆಯ ದಿನ ವಾಚ್ ಪಾರ್ಟಿ ತೆರೆಯುತ್ತದೆ',
+  'Join the watch party': 'ವಾಚ್ ಪಾರ್ಟಿಗೆ ಸೇರಿ', 
   '{n} in the FDFS gang': 'FDFS ಗ್ಯಾಂಗ್‌ನಲ್ಲಿ {n} ಜನ', "I'm going FDFS": 'ನಾನು FDFS ಗೆ ಹೋಗುತ್ತಿದ್ದೇನೆ', 'Theatre selfie frame': 'ಥಿಯೇಟರ್ ಸೆಲ್ಫಿ ಫ್ರೇಮ್',
   'Which city loves {name} most?': '{name} ಅವರನ್ನು ಯಾವ ನಗರ ಹೆಚ್ಚು ಪ್ರೀತಿಸುತ್ತದೆ?', '{n} fans': '{n} ಅಭಿಮಾನಿಗಳು',
   'No cities yet. Put yours on the board first.': 'ಇನ್ನೂ ನಗರಗಳಿಲ್ಲ. ಮೊದಲು ನಿಮ್ಮ ನಗರ ಸೇರಿಸಿ.',
