@@ -20,6 +20,11 @@ import { seoRouter } from './seo.js';
 
 const app = express();
 app.set('trust proxy', true);
+// Same safety headers as vercel.json, for pages the server renders itself (star/fan/film pages, API).
+app.use((req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN', 'Content-Security-Policy': "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" });
+  next();
+});
 // Share links (/s/...) with Open Graph previews, and their preview images.
 app.use(ogRouter);
 // Search-engine pages for stars, films, fans and leaderboards; sitemap and robots.txt.
@@ -287,7 +292,7 @@ app.post('/api/chat/:room', async (req, res) => {
   } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
 });
 
-// Delete your own chat message: everyone's screen removes it.
+// Delete your own chat message (admins: any message): everyone's screen removes it.
 app.post('/api/chat/:room/:msgId/delete', async (req, res) => {
   try {
     const me = await whoIs(req);
@@ -295,7 +300,7 @@ app.post('/api/chat/:room/:msgId/delete', async (req, res) => {
     const ch = `chat:${roomId(req.params.room)}`;
     const m = (await recent(ch, 300)).find((x) => x.event === 'message' && x.data?.id === req.params.msgId);
     if (!m) return res.status(404).json({ error: 'Message not found' });
-    if (m.data.userId !== me.id) return res.status(403).json({ error: 'You can only delete your own messages' });
+    if (m.data.userId !== me.id && !core.isAdmin(me.id)) return res.status(403).json({ error: 'You can only delete your own messages' });
     await publish(ch, 'delete', { id: m.data.id });
     res.json({ ok: true });
   } catch (e) { res.status(e.status || 500).json({ error: e.message }); }

@@ -65,6 +65,11 @@ const save = () => {
 const POINTS = { post: 5, campaign: 8, comment: 2, share: 1, like: 1, join: 1, backed: 3, going: 1, watched: 2, quiz: 2, wish: 2, city: 1 };
 const newId = () => crypto.randomBytes(8).toString('hex');
 const clean = (s, n) => String(s ?? '').trim().slice(0, n);
+// Abuse filter for everything fans write: swear words are starred out.
+const BAD_WORDS = /\b(f+u+c+k+\w*|bitch\w*|bastard|madarchod|behenchod|bhenchod|chutiya|randi|gandu|lavda|lauda|bhosdi\w*)\b/gi;
+const tidy = (s, n) => clean(s, n).replace(BAD_WORDS, (w) => '*'.repeat(w.length));
+// Display names: no swear words, and nothing that pretends to be official or a star's own account.
+const nameProblem = (name) => (BAD_WORDS.test(name) ? (BAD_WORDS.lastIndex = 0, 'Please pick a different name') : /\b(official|verified|admin|starloop)\b/i.test(name) ? 'Names can’t include “official”, “verified”, “admin” or “StarLoop”' : '');
 const starKey = (s) => clean(s, 200);
 const now = () => new Date().toISOString();
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
@@ -96,7 +101,7 @@ function userFromReq(req) {
   if (!m) return null;
   const key = crypto.createHash('sha256').update(m[1]).digest('hex');
   const s = db.sessions[key];
-  if (!s || !db.users[s.userId]) return null;
+  if (!s || !db.users[s.userId] || db.users[s.userId].banned) return null; // banned accounts are signed out everywhere
   if (Date.now() - new Date(s.at).getTime() > SESSION_DAYS * 864e5) { delete db.sessions[key]; save(); return null; }
   return s.userId;
 }
@@ -351,6 +356,7 @@ fanRouter.post('/auth/signup', route(async (req) => {
   need(/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(email), 'Enter a valid email');
   need(!DISPOSABLE.has(email.split('@')[1]), 'Please use your regular email, not a temporary one');
   need(name.length >= 2, 'Pick a display name (2+ characters)');
+  need(!nameProblem(name), nameProblem(name));
   need(req.body?.adult === true, 'You must be 18 or older to join');
   const problem = passwordProblem(pw, email, name);
   need(!problem, problem);
@@ -377,6 +383,7 @@ fanRouter.post('/auth/login', route(async (req) => {
     await limit(failKey, 8, 900, 'Too many wrong passwords for this account. Wait 15 minutes and try again');
     throw err('Wrong email or password', 401);
   }
+  need(!u.banned, 'This account has been suspended for breaking the rules', 403);
   const token = newSession(u.id);
   save();
   return { token, user: publicUser(u) };
@@ -406,12 +413,14 @@ fanRouter.post('/auth/phone', route(async (req) => {
   if (!u) {
     const name = clean(req.body?.name, 30);
     if (name.length < 2) return { needName: true }; // new number: ask for a display name, then call again
+    need(!nameProblem(name), nameProblem(name));
     need(req.body?.adult === true, 'You must be 18 or older to join');
     await limit(`signup:${ipOf(req)}`, 10, 3600, 'Too many new accounts from this network. Try again in an hour');
     const id = newId(), ref = clean(req.body?.ref, 20);
     u = db.users[id] = { id, email: null, phone, verified: true, name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null, net: netOf(req) };
     if (db.users[ref]) notify(ref, 'invite', `${name} joined StarLoop from your invite`, `/fan/${id}`, id);
   }
+  need(!u.banned, 'This account has been suspended for breaking the rules', 403);
   const token = newSession(u.id);
   save();
   return { token, user: publicUser(u) };
@@ -563,8 +572,8 @@ fanRouter.get('/me', route((req) => { const u = db.users[authed(req)]; return { 
 fanRouter.post('/me', route((req) => {
   const u = db.users[authed(req)];
   const { name, bio, avatar } = req.body || {};
-  if (name !== undefined) { const n = clean(name, 30); need(n.length >= 2, 'Name too short'); u.name = n; }
-  if (bio !== undefined) u.bio = clean(bio, 160);
+  if (name !== undefined) { const n = clean(name, 30); need(n.length >= 2, 'Name too short'); need(!nameProblem(n), nameProblem(n)); u.name = n; }
+  if (bio !== undefined) u.bio = tidy(bio, 160);
   if (avatar) u.avatar = saveImage(avatar);
   save();
   return publicUser(u);
@@ -645,9 +654,9 @@ fanRouter.post('/club/:starId/follow', route((req) => {
 fanRouter.post('/club/:starId/posts', route(async (req) => {
   await limit(`post:${req.uid}`, 20, 3600, 'You’re posting a lot. Take a short break and try again later');
   const userId = authed(req), star = starKey(req.params.starId), { text, kind, image, goal, endsAt, title } = req.body || {};
-  const t = clean(text, 1000);
+  const t = tidy(text, 1000);
   const video = videoReady() && VIDEO_URL.test(String(req.body?.video || '')) ? String(req.body.video).slice(0, 400) : null;
-  const ttl = kind === 'campaign' ? clean(title, 80) : '';
+  const ttl = kind === 'campaign' ? tidy(title, 80) : '';
   if (kind === 'campaign') need(ttl, 'Give your campaign a title');
   need(t || image || video, 'Write something or add a photo or video');
   const CONTEST = ['art', 'meme', 'edit'];
@@ -673,7 +682,7 @@ const findPost = (id) => { const p = db.posts.find((x) => x.id === id); need(p, 
 const postLink = (p) => `/star/${encodeURIComponent(p.starId)}`;
 
 fanRouter.post('/posts/:id/comments', route(async (req) => {
-  const userId = authed(req), p = findPost(req.params.id), t = clean(req.body?.text, 500);
+  const userId = authed(req), p = findPost(req.params.id), t = tidy(req.body?.text, 500);
   await limit(`comment:${userId}`, 60, 3600, 'You’re commenting a lot. Take a short break');
   need(!blocked(p.userId, userId), 'You can’t comment on this fan’s posts');
   need(t, 'Comment is empty');
@@ -687,10 +696,10 @@ fanRouter.post('/posts/:id/comments', route(async (req) => {
 
 // Owners can edit the text of their post, and delete it; admins can delete any post.
 fanRouter.post('/posts/:id/edit', route((req) => {
-  const uid = authed(req), p = findPost(req.params.id), t = clean(req.body?.text, 2000);
+  const uid = authed(req), p = findPost(req.params.id), t = tidy(req.body?.text, 2000);
   need(p.userId === uid, 'You can only edit your own posts', 403);
   need(t || p.image || p.video, 'Post is empty');
-  if (p.kind === 'campaign' && req.body?.title !== undefined) { const ttl = clean(req.body.title, 80); need(ttl, 'Give your campaign a title'); p.title = ttl; }
+  if (p.kind === 'campaign' && req.body?.title !== undefined) { const ttl = tidy(req.body.title, 80); need(ttl, 'Give your campaign a title'); p.title = ttl; }
   p.text = t; p.editedAt = now();
   save();
   return postView(p, uid);
@@ -1023,7 +1032,7 @@ fanRouter.post('/club/:starId/birthday', route(async (req) => {
   need(star, 'Unknown star', 404);
   const b = await birthdayCampaign(star);
   need(b.campaign && b.days <= BDAY_OPEN, 'The wish wall opens two weeks before the birthday');
-  const text = clean(req.body?.text, 140);
+  const text = tidy(req.body?.text, 140);
   need(text.length >= 2, 'Write a short wish');
   joinCampaign(b.campaign, uid, text, req.body?.city);
   rankAlerts(star.id, star.name);
@@ -1190,7 +1199,7 @@ async function openParty(req) {
 
 fanRouter.post('/party/:starId/message', route(async (req) => {
   const { uid, room } = await openParty(req);
-  const text = clean(req.body?.text, 300);
+  const text = tidy(req.body?.text, 300);
   need(text, 'Message is empty');
   await limit(`party:${uid}`, 20, 60, 'Slow down a little');
   const msg = { id: newId(), user: publicUser(db.users[uid]), text, at: now() };
@@ -1282,7 +1291,7 @@ fanRouter.post('/dm/:userId', route(async (req) => {
   need(db.users[other] && other !== uid, 'Fan not found', 404);
   need(!blocked(other, uid) && !blocked(uid, other), 'You can’t message this fan');
   await limit(`dm:${uid}`, 120, 3600, 'You’re sending a lot of messages. Take a short break');
-  const text = clean(req.body?.text, 1000);
+  const text = tidy(req.body?.text, 1000);
   need(text, 'Message is empty');
   db.dms ||= {};
   const key = convKey(uid, other);
@@ -1342,6 +1351,8 @@ const REDEEM = {
   stars: Number(process.env.STARLOOP_REDEEM_STARS) || 1000,
   rupees: Number(process.env.STARLOOP_REDEEM_RUPEES) || 100,
   until: process.env.STARLOOP_REDEEM_UNTIL || '2027-01-31', // limited-time offer: last day redemptions are accepted (IST)
+  perFanMonth: Number(process.env.STARLOOP_REDEEM_PER_FAN_MONTH) || 3, // payouts one fan can request per calendar month
+  budgetMonth: Number(process.env.STARLOOP_REDEEM_BUDGET_MONTH) || 10000, // ₹ paid out across all fans per calendar month
 };
 const STAR_LABEL = { checkin: 'Daily check-in', vote: 'Voted in Star vs Star', comment: 'First comment on a post', post: 'Posted', share: 'Shared', prediction: 'Correct prediction', quiz: 'Perfect quiz', streak: '7-day streak bonus', referFirst: 'First friend joined', refer2: '2nd friend joined', refer3: '3rd friend joined', referNext: 'Friend joined', redeem: 'Redeemed', refund: 'Redemption refunded' };
 const wallet = (uid) => ((db.wallets ||= {})[uid] ||= { balance: 0, ledger: [], streak: 0, lastCheckin: null });
@@ -1446,6 +1457,11 @@ fanRouter.post('/stars/redeem', route((req) => {
   const upi = clean(req.body?.upi, 60).toLowerCase();
   need(/^[a-z0-9._-]{2,49}@[a-z][a-z0-9]{1,30}$/.test(upi), 'Enter a valid UPI ID, like name@okaxis');
   need(w.balance >= REDEEM.stars, `You need ${REDEEM.stars} Stars to redeem`);
+  // Caps: per fan per month, a monthly budget for everyone, and one UPI ID per account (stops multi-account farming).
+  const month = todayIST().slice(0, 7), live = (db.redeems || []).filter((r) => r.status !== 'rejected' && String(r.at).slice(0, 7) === month);
+  need(live.filter((r) => r.uid === uid).length < REDEEM.perFanMonth, `You can redeem up to ${REDEEM.perFanMonth} times a month. Try again next month`);
+  need(live.reduce((n, r) => n + r.rupees, 0) + REDEEM.rupees <= REDEEM.budgetMonth, 'This month’s rewards budget is used up. Redemptions open again next month — your Stars are safe');
+  need(!(db.redeems || []).some((r) => r.upi === upi && r.uid !== uid && r.status !== 'rejected'), 'This UPI ID is already used by another account');
   addStars(uid, 'redeem', -REDEEM.stars, `Rs ${REDEEM.rupees} to ${upi}`);
   (db.redeems ||= []).push({ id: newId(), uid, upi, stars: REDEEM.stars, rupees: REDEEM.rupees, status: 'pending', at: now(), doneAt: null });
   save();
@@ -1604,17 +1620,17 @@ export function fanBase(starId) {
 /** Shared helpers for server/extras.js (fan levels, club wars, squads, digests...). */
 export const core = {
   get db() { return db; }, save, notify, fanScores, publicUser, badgesFor, inviteStats, wallet, addStars, award, authed, route,
-  clean, starKey, need, newId, now, todayIST, weekKey, weekStart, IST, isAdmin, saveImage, limit, ipOf, findPost, postView, rankAlerts, hypeOf,
+  clean, tidy, nameProblem, starKey, need, newId, now, todayIST, weekKey, weekStart, IST, isAdmin, saveImage, limit, ipOf, findPost, postView, rankAlerts, hypeOf,
 };
 
 /* ---------- report & block (any post, comment, fan or chat message) ---------- */
 fanRouter.post('/report', route(async (req) => {
   const uid = authed(req);
   await limit(`report:${uid}`, 20, 86400, 'You’ve sent a lot of reports today. Thanks — we’ll review them');
-  const kind = ['post', 'comment', 'user', 'message'].includes(req.body?.kind) ? req.body.kind : null;
+  const kind = ['post', 'comment', 'user', 'message', 'chat'].includes(req.body?.kind) ? req.body.kind : null;
   need(kind, 'What are you reporting?');
   const reason = ['spam', 'abuse', 'hate', 'sexual', 'fake', 'other'].includes(req.body?.reason) ? req.body.reason : 'other';
-  (db.reports ||= []).push({ id: newId(), by: uid, kind, target: clean(req.body?.target, 80), text: clean(req.body?.text, 300), reason, status: 'open', at: now() });
+  (db.reports ||= []).push({ id: newId(), by: uid, kind, target: clean(req.body?.target, 80), text: clean(req.body?.text, 300), reason, author: db.users[clean(req.body?.author, 40)] ? clean(req.body.author, 40) : null, status: 'open', at: now() });
   if (db.reports.length > 2000) db.reports.splice(0, db.reports.length - 2000);
   save();
   return { ok: true };
@@ -1633,19 +1649,35 @@ fanRouter.get('/admin/reports', route((req) => {
   need(isAdmin(req.uid), 'Admins only', 403);
   return (db.reports || []).filter((r) => r.status === 'open').slice(-200).reverse().map((r) => ({ ...r, reporter: publicUser(db.users[r.by]) }));
 }));
-fanRouter.post('/admin/reports/:id', route((req) => {
+// Suspend (ban) or restore an account. Suspended fans are signed out and can't sign back in.
+function banUser(uid) {
+  for (const [k, sess] of Object.entries(db.sessions)) if (sess.userId === uid) delete db.sessions[k];
+  db.users[uid].banned = now();
+}
+fanRouter.post('/admin/users/:id/ban', route((req) => {
+  need(isAdmin(req.uid), 'Admins only', 403);
+  const u = db.users[req.params.id];
+  need(u, 'Fan not found', 404);
+  need(!isAdmin(u.id), 'Admins can’t be suspended here', 400);
+  if (req.body?.restore) delete u.banned; else banUser(u.id);
+  save();
+  return { banned: !!u.banned };
+}));
+
+fanRouter.post('/admin/reports/:id', route(async (req) => {
   need(isAdmin(req.uid), 'Admins only', 403);
   const r = (db.reports || []).find((x) => x.id === req.params.id);
   need(r, 'Not found', 404);
   r.status = 'closed';
+  const post = r.kind === 'post' ? db.posts.find((p) => p.id === r.target) : null;
+  const comment = r.kind === 'comment' ? db.posts.flatMap((p) => p.comments).find((c) => c.id === r.target) : null;
+  const author = r.kind === 'user' ? r.target : post?.userId || comment?.userId || r.author;
   if (req.body?.remove) {
     if (r.kind === 'post') db.posts = db.posts.filter((p) => p.id !== r.target);
     if (r.kind === 'comment') db.posts.forEach((p) => { p.comments = p.comments.filter((c) => c.id !== r.target); });
+    if (r.kind === 'chat') { const [room, id] = String(r.target).split('|'); if (room && id) await publish(`chat:${room}`, 'delete', { id }).catch(() => {}); }
   }
-  if (req.body?.ban && db.users[r.kind === 'user' ? r.target : null]) {
-    for (const [k, sess] of Object.entries(db.sessions)) if (sess.userId === r.target) delete db.sessions[k];
-    db.users[r.target].banned = now();
-  }
+  if (req.body?.ban && db.users[author]) banUser(author);
   save();
   return { ok: true };
 }));

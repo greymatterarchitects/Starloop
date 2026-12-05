@@ -37,6 +37,7 @@ export default function Admin() {
         </tbody>
       </table>
       {!list.length && <p>No requests yet.</p>}
+      <ReportsQueue />
       <CreatorApprovals />
       <SocialKit />
 
@@ -74,6 +75,31 @@ function AdminPredictions() {
         <div key={p.id} className="admin__pred">
           <b>{p.question}</b> <small>{p.total} picks · closes {new Date(p.closesAt).toLocaleString('en-IN')}</small>
           <div>{p.options.map((o) => <button key={o.id} className={`club-btn ${p.answer === o.id ? 'club-btn--primary' : ''}`} disabled={!!p.answer} onClick={() => settle(p.id, o.id)}>{o.label} ({p.counts[o.id] || 0})</button>)}</div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Reports from fans: remove the content, suspend the author, or dismiss. Check daily (IT Rules: acknowledge in 24 h). */
+function ReportsQueue() {
+  const [list, setList] = useState(null);
+  const load = () => fanGet('/api/fans/admin/reports').then(setList).catch(() => setList([]));
+  useEffect(() => { load(); }, []);
+  const act = async (id, body, ask) => { if (ask && !confirm(ask)) return; try { await fanPost(`/api/fans/admin/reports/${id}`, body); load(); } catch (e) { alert(e.message); } };
+  if (!list) return null;
+  return (
+    <section className="admin__sec">
+      <h2>Reports ({list.length} open)</h2>
+      {!list.length && <p className="page-sub">No open reports.</p>}
+      {list.map((r) => (
+        <div key={r.id} className="admin__row">
+          <span><b>{r.kind}</b> · {r.reason} · by {r.reporter?.name || '—'}<br /><small>{r.text || r.target}</small><br /><small>{new Date(r.at).toLocaleString('en-IN')}</small></span>
+          <span className="admin__btns">
+            {['post', 'comment', 'chat'].includes(r.kind) && <button className="club-btn" onClick={() => act(r.id, { remove: true }, 'Remove this content?')}>Remove</button>}
+            <button className="club-btn" onClick={() => act(r.id, { remove: true, ban: true }, 'Remove and suspend the author? They will be signed out and can’t sign back in.')}>Remove + suspend</button>
+            <button className="club-btn club-btn--primary" onClick={() => act(r.id, {})}>Dismiss</button>
+          </span>
         </div>
       ))}
     </section>

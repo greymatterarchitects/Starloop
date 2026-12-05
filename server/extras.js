@@ -344,6 +344,7 @@ fanRouter.post('/club/:starId/album', route((req) => {
 fanRouter.post('/club/:starId/squads', route((req) => {
   const uid = authed(req), star = starKey(req.params.starId), db = D();
   const name = clean(req.body?.name, 24);
+  need(!core.nameProblem(name), 'Please pick a different squad name');
   need(name.length >= 3, 'Give your squad a name (3+ characters)');
   need(!squadsIn(star).some((s) => s.members.includes(uid)), 'You are already in a squad in this club');
   need(!squadsIn(star).some((s) => s.name.toLowerCase() === name.toLowerCase()), 'That squad name is taken');

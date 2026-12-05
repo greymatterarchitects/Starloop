@@ -20,6 +20,7 @@ function page(load) {
   PAGES.push(Page);
   return Page;
 }
+const DeleteAccountHelp = page(() => import('./pages/DeleteAccountHelp.jsx'));
 const NotFound = page(() => import('./pages/NotFound.jsx'));
 const Discover = page(() => import('./pages/Discover.jsx'));
 const ClubDetail = page(() => import('./pages/Clubs.jsx').then((m) => ({ default: m.ClubDetail })));
@@ -45,6 +46,7 @@ const Verify = page(() => import('./pages/Verify.jsx'));
 const LevelWatcher = lazy(() => import('./components/LevelWatcher.jsx'));
 import { StoryProvider } from './components/StoryViewer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
+import PullToRefresh from './components/PullToRefresh.jsx';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -88,8 +90,10 @@ export default function App() {
             <Route path="/leaders" element={<Leaders />} />
             <Route path="/film/:qid" element={<Film />} />
             <Route path="/poster" element={<Poster />} />
+            <Route path="/delete-account" element={<DeleteAccountHelp />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <PullToRefresh />
           </Suspense>
           </ErrorBoundary>
           <Suspense fallback={null}><LevelWatcher /></Suspense>

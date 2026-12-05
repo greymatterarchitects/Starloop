@@ -11,7 +11,7 @@ const TERMS = [
   ['Who can use StarLoop', 'You must be 18 or older to create an account. One account per person.'],
   ['StarLoop is a fan app', 'StarLoop is made by fans, for fans. It is not run by, endorsed by or connected to any film star, studio or their teams. Star photos and facts come from public sources such as Wikipedia and Wikidata.'],
   ['Your posts', 'You own what you post. By posting, you let StarLoop show it in the app and in share images. Only post things you made or have the right to share. Don’t post hate, harassment, threats, sexual content, private information about others, or anything illegal.'],
-  ['Stars (points)', 'Stars are rewards for taking part. They have no cash value until a redemption is approved. We may refuse or reverse Stars earned through fake accounts, automation, self-referrals or other abuse, and we may change how many Stars things earn. Redemptions need a confirmed email or mobile number and are checked by hand. Stars are never sold and there are no entry fees.'],
+  ['Stars (points)', 'Stars are rewards for taking part. They have no cash value until a redemption is approved. We may refuse or reverse Stars earned through fake accounts, automation, self-referrals or other abuse, and we may change how many Stars things earn. Redemptions need a confirmed email or mobile number, are checked by hand, are limited to a few per person each month, and are paid while that month’s rewards budget lasts. One UPI ID per account. Stars are never sold and there are no entry fees.'],
   ['Reporting and removal', 'Use Report on any fan, post or message. We may remove content or suspend accounts that break these rules, with or without notice.'],
   ['No guarantees', 'StarLoop is provided as is. Rankings, news, box-office numbers and release dates come from outside sources and may be wrong or late.'],
   ['Copyright', 'Don’t upload film clips, songs or photos you don’t have the right to share. Rights holders can email the Grievance Officer to have content removed, and we act on valid notices promptly.'],
@@ -23,7 +23,7 @@ const PRIVACY = [
   ['What we use it for', 'To run your account and fan clubs, show rankings, send the alerts you asked for, stop spam and fraud, and pay approved Star redemptions.'],
   ['Who can see what', 'Your name, photo, bio, clubs, posts and ranks are public to other fans. Private messages are seen only by you and the other fan (and by us if a message is reported). Your email is never shown to other fans.'],
   ['Who we share it with', 'We don’t sell your data. We use service providers to run StarLoop: hosting and video storage (Vercel), database (Upstash), email (Resend) and mobile-number sign-in (Google Firebase). They only process data to provide their service to us.'],
-  ['Your choices', 'You can edit your profile any time and block fans. You can permanently delete your account and data yourself: Profile → Delete my account. Records of UPI payouts are kept as required by law.'],
+  ['Your choices', 'You can edit your profile any time and block fans. You can permanently delete your account and data yourself: Profile → Delete my account (full steps at /delete-account). Records of UPI payouts are kept as required by law.'],
   ['Children', 'StarLoop is only for people aged 18 and over. If you think someone under 18 has an account, tell the Grievance Officer and we will remove it.'],
   ['Contact and Grievance Officer', GO],
 ];

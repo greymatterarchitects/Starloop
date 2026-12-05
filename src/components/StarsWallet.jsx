@@ -39,7 +39,7 @@ export default function StarsWallet({ fan }) {
       </div>
       <div className="wallet__goal">
         <span className="bday__bar"><i style={{ width: `${pct}%` }} /></span>
-        <small>{t('{s} Stars = ₹{r} to your UPI', { s: w.offer.stars.toLocaleString('en-IN'), r: w.offer.rupees })}</small>
+        <small>{t('{s} Stars = ₹{r} to your UPI', { s: w.offer.stars.toLocaleString('en-IN'), r: w.offer.rupees })}{w.offer.perFanMonth ? ` · up to ${w.offer.perFanMonth}× a month` : ''}</small>
       </div>
 
       <div className="wallet__actions">

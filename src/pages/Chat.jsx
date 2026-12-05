@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, MessageSquareMore, Send, Trash2 } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
 import { fanPost, useFan } from '../fan.js';
+import ReportButton from '../components/ReportButton.jsx';
 import AuthSheet from '../components/AuthSheet.jsx';
 import { Avatar, BottomNavDiscover, Logo, ProfileAvatar, Skel } from '../components/ui.jsx';
 
@@ -77,7 +78,7 @@ export function ChatRoom() {
         {msgs.map((m) => (
           <div key={m.id} className={`msg ${m.userId && m.userId === myId ? 'msg--me' : ''}`}>
             {m.userId ? <Link to={`/fan/${m.userId}`}><Avatar name={m.name} src={m.avatar} size={30} /></Link> : <Avatar name={m.name} size={30} />}
-            <div><small>{m.name} · {timeAgo(m.at)}{m.userId && m.userId === myId && <button type="button" className="msg__del" onClick={() => remove(m.id)} aria-label="Delete message"><Trash2 size={12} /></button>}</small><p>{m.text}</p></div>
+            <div><small>{m.name} · {timeAgo(m.at)}{m.userId && m.userId === myId && <button type="button" className="msg__del" onClick={() => remove(m.id)} aria-label="Delete message"><Trash2 size={12} /></button>}{myId && m.userId && m.userId !== myId && <ReportButton kind="chat" target={`${room}|${m.id}`} text={m.text} blockId={m.userId} label="" className="msg__del" />}</small><p>{m.text}</p></div>
           </div>
         ))}
         <div ref={end} />

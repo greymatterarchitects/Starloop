@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useState } from 'react';
 import { Flag } from 'lucide-react';
 import { authHeaders, fanPost } from '../fan.js';
@@ -10,7 +11,7 @@ export default function ReportButton({ kind, target, text, blockId, className = 
   const [done, setDone] = useState('');
   if (!authHeaders().Authorization) return null;
   const send = async (reason) => {
-    try { await fanPost('/api/fans/report', { kind, target, text, reason }); setDone('Thanks — our team will review it.'); }
+    try { await fanPost('/api/fans/report', { kind, target, text, reason, author: blockId }); setDone('Thanks — our team will review it.'); }
     catch (e) { setDone(e.message); }
   };
   const block = async () => {
@@ -20,7 +21,7 @@ export default function ReportButton({ kind, target, text, blockId, className = 
   return (
     <>
       <button type="button" className={className} onClick={() => { setOpen(true); setDone(''); }} aria-label={label}><Flag size={14} /> {label}</button>
-      {open && (
+      {open && createPortal(
         <div className="sheet" onClick={() => setOpen(false)}>
           <div className="sheet__panel report-sheet" onClick={(e) => e.stopPropagation()}>
             <h3>{done ? 'Done' : 'Why are you reporting this?'}</h3>
@@ -32,7 +33,7 @@ export default function ReportButton({ kind, target, text, blockId, className = 
             )}
             <button type="button" className="club-btn" onClick={() => setOpen(false)}>Close</button>
           </div>
-        </div>
+        </div>, document.body,
       )}
     </>
   );
