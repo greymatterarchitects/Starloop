@@ -3,7 +3,7 @@ import { KeyRound, LogOut, ShieldCheck } from 'lucide-react';
 import { fanPost } from '../fan.js';
 
 /** Profile → Account security: change password (signs out other devices) and sign out everywhere. */
-export default function AccountSecurity({ fan }) {
+export default function AccountSecurity({ fan, acct }) {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -31,7 +31,7 @@ export default function AccountSecurity({ fan }) {
       <b><ShieldCheck size={16} /> Account security</b>
       {!open ? (
         <div className="security__row">
-          <button type="button" className="club-btn" onClick={() => { setOpen(true); setMsg(null); }}><KeyRound size={14} /> Change password</button>
+          {acct?.hasPassword !== false && <button type="button" className="club-btn" onClick={() => { setOpen(true); setMsg(null); }}><KeyRound size={14} /> Change password</button>}
           <button type="button" className="club-btn" onClick={everywhere}><LogOut size={14} /> Sign out of all devices</button>
         </div>
       ) : (

@@ -8,11 +8,13 @@ import Home from './pages/Home.jsx';
 const PAGES = [];
 function page(load) {
   let Loaded = null;
-  const get = () => load().then((m) => { Loaded = m.default; return m; });
+  // A failed download (weak signal) is retried once before the page shows its error.
+  const get = () => load().catch(() => new Promise((r) => setTimeout(r, 1200)).then(load)).then((m) => { if (m.default) Loaded = m.default; return m; });
   const Lazy = lazy(get);
   function Page(props) {
     const [ready] = useState(() => !!Loaded); // decided once, so a page never swaps mid-visit
-    return ready ? <Loaded {...props} /> : <Lazy {...props} />;
+    const Ready = ready && Loaded;
+    return Ready ? <Ready {...props} /> : <Lazy {...props} />;
   }
   Page.preload = () => (Loaded ? Promise.resolve() : get().catch(() => {}));
   PAGES.push(Page);

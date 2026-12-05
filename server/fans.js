@@ -286,7 +286,8 @@ function postView(p, viewer) {
     user: publicUser(db.users[p.userId]),
     likes: p.likes.length, liked: !!viewer && p.likes.includes(viewer),
     shares: Object.values(p.shares).reduce((a, b) => a + b, 0),
-    comments: p.comments.map((c) => ({ ...c, user: publicUser(db.users[c.userId]) })),
+    comments: p.comments.map((c) => ({ ...c, user: publicUser(db.users[c.userId]), canDelete: !!viewer && (viewer === c.userId || viewer === p.userId || isAdmin(viewer)) })),
+    canEdit: !!viewer && viewer === p.userId, canDelete: !!viewer && (viewer === p.userId || isAdmin(viewer)), edited: p.editedAt || null,
   };
 }
 
@@ -682,6 +683,38 @@ fanRouter.post('/posts/:id/comments', route(async (req) => {
   rankAlerts(p.starId, p.starName);
   save();
   return postView(p, userId);
+}));
+
+// Owners can edit the text of their post, and delete it; admins can delete any post.
+fanRouter.post('/posts/:id/edit', route((req) => {
+  const uid = authed(req), p = findPost(req.params.id), t = clean(req.body?.text, 2000);
+  need(p.userId === uid, 'You can only edit your own posts', 403);
+  need(t || p.image || p.video, 'Post is empty');
+  if (p.kind === 'campaign' && req.body?.title !== undefined) { const ttl = clean(req.body.title, 80); need(ttl, 'Give your campaign a title'); p.title = ttl; }
+  p.text = t; p.editedAt = now();
+  save();
+  return postView(p, uid);
+}));
+fanRouter.post('/posts/:id/delete', route((req) => {
+  const uid = authed(req), p = findPost(req.params.id);
+  need(p.userId === uid || isAdmin(uid), 'You can only delete your own posts', 403);
+  // Stars earned for posting come back off, so posting and deleting can't farm Stars.
+  const key = `post:${p.userId}:${p.id}`;
+  if (db.starOnce?.[key] && db.users[p.userId]) { delete db.starOnce[key]; addStars(p.userId, 'post', -STARS.post, 'Post deleted'); }
+  db.posts = db.posts.filter((x) => x.id !== p.id);
+  db.notifications = db.notifications.filter((n) => !String(n.link || '').includes(p.id));
+  save();
+  return { ok: true };
+}));
+// Comment writers, the post's owner and admins can delete a comment.
+fanRouter.post('/posts/:id/comments/:cid/delete', route((req) => {
+  const uid = authed(req), p = findPost(req.params.id);
+  const c = p.comments.find((x) => x.id === req.params.cid);
+  need(c, 'Comment not found', 404);
+  need(c.userId === uid || p.userId === uid || isAdmin(uid), 'You can’t delete this comment', 403);
+  p.comments = p.comments.filter((x) => x.id !== c.id);
+  save();
+  return postView(p, uid);
 }));
 
 fanRouter.post('/posts/:id/like', route((req) => {

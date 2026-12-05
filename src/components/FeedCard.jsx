@@ -2,8 +2,9 @@ import { openNews } from '../newsItem.js';
 import ReportButton from './ReportButton.jsx';
 import { sized } from '../img.js';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Forward, Heart, Megaphone, MessageCircle, Palette, Send, Sparkles, ThumbsUp } from 'lucide-react';
+import { Check, Forward, Heart, Megaphone, MessageCircle, MoreHorizontal, Newspaper, Palette, Pencil, Send, Sparkles, ThumbsUp, Trash2, X } from 'lucide-react';
 import { timeAgo, useLocal } from '../api.js';
 import { fanPost } from '../fan.js';
 import { Avatar, Verified, TierBadge } from './ui.jsx';
@@ -78,9 +79,10 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
         )}
       </div>
       <div className="apost__body apost__body--link" role="link" tabIndex={0} onClick={() => openNews(nav, item, s)}>
-        <Avatar src={s.image} name={s.name} size={26} />
+        {/* News is credited to the publisher, never shown as if the star posted it. */}
+        <span className="apost__news-ico" aria-hidden><Newspaper size={14} /></span>
         <div>
-          <b>{s.fullName || s.name} <small>· {timeAgo(item.publishedAt)}</small></b>
+          <b>{item.source || 'News'} <small>· {timeAgo(item.publishedAt)} · about {s.name}</small></b>
           <p>{item.title}</p>
           <span className="apost__tags">{tags.join(' ')}</span>
         </div>
@@ -90,8 +92,29 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
 }
 
 /* ---------- fan post / campaign / fan art ---------- */
-export function FanCard({ post, reason, fan, requireFan, onChange, showStar = true, defaultOpen = false }) {
+export function FanCard({ post, reason, fan, requireFan, onChange, onDeleted, showStar = true, defaultOpen = false }) {
   const [open, setOpen] = useState(defaultOpen);
+  const [menu, setMenu] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [draftTitle, setDraftTitle] = useState('');
+  const [gone, setGone] = useState(false);
+  const [msg, setMsg] = useState('');
+  const startEdit = () => { setDraft(post.text || ''); setDraftTitle(post.title || ''); setEditing(true); setMenu(false); setMsg(''); };
+  const saveEdit = async () => {
+    try { await fanPost(`/api/fans/posts/${post.id}/edit`, { text: draft, ...(post.kind === 'campaign' ? { title: draftTitle } : {}) }); setEditing(false); onChange?.(); }
+    catch (x) { setMsg(x.message); }
+  };
+  const remove = async () => {
+    setMenu(false);
+    if (!window.confirm('Delete this post? This can’t be undone.')) return;
+    try { await fanPost(`/api/fans/posts/${post.id}/delete`); setGone(true); onDeleted ? onDeleted() : onChange?.(); }
+    catch (x) { setMsg(x.message); }
+  };
+  const removeComment = async (cid) => {
+    if (!window.confirm('Delete this comment?')) return;
+    try { await fanPost(`/api/fans/posts/${post.id}/comments/${cid}/delete`); onChange?.(); } catch (x) { setMsg(x.message); }
+  };
   const [text, setText] = useState('');
   const [copied, setCopied] = useState(false);
   const call = (p, body = {}) => requireFan(() => fanPost(`/api/fans/posts/${post.id}/${p}`, body).then(() => onChange?.()));
@@ -121,6 +144,15 @@ export function FanCard({ post, reason, fan, requireFan, onChange, showStar = tr
       <button aria-label="Share" onClick={share}><Forward size={15} strokeWidth={2} />{post.shares > 0 && <small>{post.shares}</small>}</button>
       {copied && <em>Copied</em>}
       {!mine && fan.id && <><i /><ReportButton kind="post" target={post.id} text={post.text} blockId={post.user?.id} label="" className="apost__report" /></>}
+      {(post.canEdit || post.canDelete) && <><i /><button aria-label="Post options" aria-expanded={menu} onClick={(e) => { e.preventDefault(); setMenu((m) => !m); }}><MoreHorizontal size={16} /></button></>}
+      {menu && createPortal(
+        <div className="post-sheet" onClick={() => setMenu(false)}>
+          <div className="post-sheet__panel" role="menu" onClick={(e) => e.stopPropagation()}>
+            {post.canEdit && <button role="menuitem" onClick={startEdit}><Pencil size={17} /> Edit post</button>}
+            {post.canDelete && <button role="menuitem" className="is-danger" onClick={remove}><Trash2 size={17} /> Delete post</button>}
+            <button role="menuitem" onClick={() => setMenu(false)}><X size={17} /> Cancel</button>
+          </div>
+        </div>, document.body)}
     </span>
   );
   const author = (
@@ -133,6 +165,7 @@ export function FanCard({ post, reason, fan, requireFan, onChange, showStar = tr
     </Link>
   );
 
+  if (gone) return null;
   return (
     <article className={`apost ${post.image || post.video ? '' : 'apost--text'} ${isCampaign ? 'apost--campaign' : ''}`}>
       <Reason text={reason} />
@@ -157,7 +190,15 @@ export function FanCard({ post, reason, fan, requireFan, onChange, showStar = tr
         <Avatar src={post.user?.avatar} name={post.user?.name} size={26} />
         <div>
           <b>{post.user?.name} <small>· <Link to={`/post/${post.id}`} className="apost__time">{timeAgo(post.at)}</Link>{showStar && post.starName ? <> · in <Link to={`/star/${enc(post.starId)}`}>{post.starName}</Link></> : null}</small></b>
-          {(post.image || post.video) && post.text && <p>{post.text}</p>}
+          {editing ? (
+            <div className="apost__edit">
+              {isCampaign && <input value={draftTitle} onChange={(e) => setDraftTitle(e.target.value)} maxLength={80} placeholder="Campaign title" />}
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={2000} rows={3} autoFocus />
+              <div><button className="club-btn" onClick={() => setEditing(false)}>Cancel</button><button className="club-btn club-btn--primary" onClick={saveEdit}>Save</button></div>
+            </div>
+          ) : (post.image || post.video) && post.text && <p>{post.text}</p>}
+          {post.edited && !editing && <small className="apost__edited">Edited</small>}
+          {msg && <em className="apost__msg">{msg}</em>}
           {isCampaign && post.goal && (
             <div className="campaign">
               {post.title && <b className="campaign__title">📣 {post.title}</b>}
@@ -175,6 +216,7 @@ export function FanCard({ post, reason, fan, requireFan, onChange, showStar = tr
                 <div key={c.id} className="fcomment">
                   <Link to={`/fan/${c.user?.id}`}><Avatar src={c.user?.avatar} name={c.user?.name} size={24} /></Link>
                   <p><b>{c.user?.name}</b> {c.text}<small> · {timeAgo(c.at)}</small></p>
+                  {c.canDelete && <button className="fcomment__del" aria-label="Delete comment" onClick={() => removeComment(c.id)}><Trash2 size={13} /></button>}
                 </div>
               ))}
               <form onSubmit={(e) => { e.preventDefault(); if (text.trim()) call('comments', { text }).then(() => setText('')); }}>

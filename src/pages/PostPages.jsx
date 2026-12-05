@@ -31,7 +31,7 @@ export function PostPage() {
       </header>
       {error && !post && <p className="empty">{error}</p>}
       {!post && !error && <Skel h={360} r={28} />}
-      {post && <FanCard post={post} fan={fan} requireFan={requireFan} onChange={load} defaultOpen />}
+      {post && <FanCard post={post} fan={fan} requireFan={requireFan} onChange={load} onDeleted={() => (history.length > 1 ? nav(-1) : nav("/"))} defaultOpen />}
       {need && <AuthSheet fan={fan} onClose={() => setNeed(null)} onDone={async () => { const fn = need; setNeed(null); await fn(); load(); }} />}
       <BottomNavHome />
     </div>
@@ -59,7 +59,7 @@ export function NewPost() {
   const [auth, setAuth] = useState(false); // opens only when they try to post
   const file = useRef();
   const { industry } = useIndustry();
-  const trending = useApi(`/api/stars?industry=${industry}&scope=global&limit=12`);
+  const trending = useApi(`/api/fanbase?industry=${industry}&limit=12`); // same order as the star circles on Home
   const contest = ['art', 'meme', 'edit'].includes(kind);
 
   useEffect(() => {
