@@ -115,7 +115,7 @@ export function BellButton({ dot = 'red', plain }) {
     </div>
   );
 }
-const ALERT_LABEL = { message: 'Message', news: 'Breaking', social: 'Social', like: 'Like', comment: 'Comment', share: 'Share', follow: 'New follower', campaign: 'Campaign', rank: 'Top Fans', overtaken: 'Overtaken', digest: 'Daily digest', weekly: 'Club weekly', film: 'New film', squad: 'Squad', creator: 'Creator' };
+const ALERT_LABEL = { message: 'Message', news: 'Breaking', social: 'Social', like: 'Like', comment: 'Comment', share: 'Share', follow: 'New follower', campaign: 'Campaign', rank: 'Top Fans', overtaken: 'Overtaken', digest: 'Daily digest', weekly: 'Club weekly', film: 'New film', squad: 'Squad', creator: 'Creator', security: 'Security' };
 
 /* ---------- Laurel rank badge ---------- */
 const LAUREL = { 1: '#d6a243', 2: '#a3a3ad', 3: '#c27a4e' };
@@ -155,7 +155,8 @@ export const Skel = ({ w = '100%', h = 16, r = 8, style }) => <span className="s
 export function ErrorNote({ error }) {
   if (!error) return null;
   if (/not found|don’t have|doesn’t exist|no longer/i.test(String(error))) return <p className="error-note">{error}</p>;
-  return <p className="error-note">Couldn’t reach the live source ({error}). Retrying automatically…</p>;
+  const offline = navigator.onLine === false || /no internet|failed to fetch|networkerror|load failed/i.test(String(error));
+  return <p className="error-note">{offline ? 'No internet connection.' : 'Couldn’t load this right now.'} Retrying automatically…</p>;
 }
 
 /* ---------- Bottom navigation (two variants from the designs) ---------- */

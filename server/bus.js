@@ -36,6 +36,14 @@ export async function recent(channel, n = 100) {
   return rows.map((r) => (typeof r === 'string' ? JSON.parse(r) : r));
 }
 
+/** Permanently removes matching items from a channel (a fan deleted their account). Returns their data. */
+export async function scrub(channel, match) {
+  const hits = (await recent(channel, KEEP)).filter((x) => match(x.data));
+  if (redis) { for (const x of hits) await redis.lrem(key(channel), 0, JSON.stringify(x)); }
+  else if (hits.length) mem.set(channel, (mem.get(channel) || []).filter((x) => !hits.includes(x)));
+  return hits.map((x) => x.data);
+}
+
 /** Who is connected to a channel right now (counted across servers). */
 const presence = new Map();
 async function here(channel, id, on) {
@@ -75,11 +83,11 @@ export async function stream(req, res, channels, opts = {}) {
   const id = Math.random().toString(36).slice(2);
   const pres = async (on) => { if (!opts.presence) return; const n = await here(channels[0], id, on).catch(() => null); if (n !== null && on) res.write(`event: presence\ndata: ${JSON.stringify({ online: n })}\n\n`); };
   await pres(true);
-  let busy = false;
+  let busy = false, ticks = 0;
   const poll = setInterval(async () => {
     if (busy || !redis) return;
     busy = true;
-    try { for (const ch of channels) (await recent(ch, 50)).forEach((it) => send(ch, it)); await pres(true); } catch { /* try again next tick */ }
+    try { for (const ch of channels) (await recent(ch, 50)).forEach((it) => send(ch, it)); if (++ticks % 8 === 0) await pres(true); /* who's online: every 12 s is enough */ } catch { /* try again next tick */ }
     busy = false;
   }, 1500);
   const ping = setInterval(() => res.write(': ping\n\n'), 20000);

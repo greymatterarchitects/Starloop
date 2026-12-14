@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, ChevronRight, Share2 } from 'lucide-react';
 import { shareLink } from '../share.js';
@@ -11,7 +11,7 @@ import SearchBox from '../components/SearchBox.jsx';
 import FeedCard from '../components/FeedCard.jsx';
 import BattleCard from '../components/BattleCard.jsx';
 import TrendTiles from '../components/TrendTiles.jsx';
-import { AuthSheet } from './StarClub.jsx';
+import AuthSheet from '../components/AuthSheet.jsx';
 import { fanGet, useFan } from '../fan.js';
 import InstallPrompt from '../components/InstallPrompt.jsx';
 const ShareSheet = lazy(() => import('../components/ShareSheet.jsx'));
@@ -25,14 +25,33 @@ export default function Home() {
   const stars = useApi(`/api/stars?industry=${industry}&scope=global&limit=40`);
   // Circle row: biggest fan bases (StarLoop followers, club members, then 12-month readership)
   const fanbase = useApi(`/api/fanbase?industry=${industry}&limit=16`);
-  const fanList = fanbase.data?.stars || [];
+  const fanList = fanbase.data?.stars?.length ? fanbase.data.stars : __HOME_HEADLINERS__[industry] || [];
   const ranked = useApi(`/api/stars?industry=${industry}&scope=${scope}&limit=5`);
   const [sharingTop, setSharingTop] = useState(false);
   const fan = useFan();
   const [feed, setFeed] = useState({ data: null, error: null });
+  const feedHeading = useRef(null);
+  const [feedVisible, setFeedVisible] = useState(false);
   const feedKey = `feed:${industry}:${fan.id || 'anon'}`;
-  const loadFeed = useCallback(() => fanGet(`/api/fans/feed?industry=${industry}`).then((d) => { writeCache(feedKey, d); setFeed({ data: d, error: null }); }).catch((e) => setFeed((f) => ({ ...f, error: f.data ? null : e.message }))), [industry, fan.id]);
-  useEffect(() => { setFeed({ data: readCache(feedKey), error: null }); loadFeed(); const t = setInterval(loadFeed, 5 * 60_000); return () => clearInterval(t); }, [loadFeed]);
+  const loadFeed = useCallback(() => fanGet(`/api/fans/feed?industry=${industry}`)
+    .then((data) => { writeCache(feedKey, data); setFeed({ key: feedKey, data, error: null }); })
+    .catch((error) => setFeed((old) => old.key === feedKey && old.data ? old : { key: feedKey, data: readCache(feedKey), error: error.message })), [industry, feedKey]);
+  useEffect(() => {
+    if (feedVisible) return;
+    if (!window.IntersectionObserver) { setFeedVisible(true); return; }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setFeedVisible(true);
+    }, { rootMargin: '400px' });
+    observer.observe(feedHeading.current);
+    return () => observer.disconnect();
+  }, [feedVisible]);
+  useEffect(() => {
+    if (!feedVisible) return;
+    loadFeed();
+    const timer = setInterval(loadFeed, 5 * 60_000);
+    return () => clearInterval(timer);
+  }, [feedVisible, loadFeed]);
+  const feedData = feed.key === feedKey ? feed.data : readCache(feedKey);
   const [need, setNeed] = useState(null);
   const requireFan = async (fn) => { if (!fan.registered) return setNeed(() => fn); try { await fn(); } catch (e) { if (e.status === 401) setNeed(() => fn); } };
   const list = stars.data?.stars || [];
@@ -119,14 +138,14 @@ export default function Home() {
 
       <BattleCard industry={industry} fan={fan} requireFan={requireFan} />
 
-      <h2 className="feed-title">{feed.data?.personal ? t('For you') : t('Latest from the stars')}</h2>
+      <h2 className="feed-title" ref={feedHeading}>{feedData?.personal ? t('For you') : t('Latest from the stars')}</h2>
       {!fan.registered && <p className="feed-sub">{t('Sign in and follow stars to get a feed made for you.')}</p>}
-      <ErrorNote error={feed.error} />
-      {!feed.data && <div className="card post"><Skel h={42} w="60%" /><Skel h={180} style={{ marginTop: 14 }} r={18} /></div>}
-      {(feed.data?.items || []).map((item) => (
+      <ErrorNote error={feed.key === feedKey && !feedData ? feed.error : null} />
+      {!feedData && <div className="card post"><Skel h={42} w="60%" /><Skel h={180} style={{ marginTop: 14 }} r={18} /></div>}
+      {(feedData?.items || []).map((item) => (
         <FeedCard key={item.key} item={item} fan={fan} requireFan={requireFan} onChange={loadFeed} stars={list} />
       ))}
-      {need && <AuthSheet fan={fan} onClose={() => setNeed(null)} onDone={async () => { const fn = need; setNeed(null); await fn(); loadFeed(); }} />}
+      {need && <AuthSheet fan={fan} onClose={() => setNeed(null)} onDone={async () => { const fn = need; setNeed(null); await fn(); }} />}
 
       <BottomNavHome />
     </div>

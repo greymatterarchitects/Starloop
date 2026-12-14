@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "com.neoverselabs.starloop"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 10
+        versionName "1.0.9"
+        manifestPlaceholders = [starloopLabel: "StarLoop", starloopLinkHost: "starloop-theta.vercel.app"]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -38,9 +39,21 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            optimization {
+                enable = true
+            }
+            proguardFiles 'proguard-rules.pro'
             if (ksFile.exists()) signingConfig signingConfigs.release
+        }
+        staging {
+            initWith release
+            applicationIdSuffix ".staging"
+            versionNameSuffix "-test"
+            matchingFallbacks = ['release']
+            manifestPlaceholders = [
+                starloopLabel: "StarLoop Test",
+                starloopLinkHost: "starloop-android-test.vercel.app"
+            ]
         }
     }
 }

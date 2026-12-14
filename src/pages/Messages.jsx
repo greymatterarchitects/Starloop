@@ -181,7 +181,7 @@ export function MessageThread() {
     try {
       const m = await fanPost(`/api/fans/dm/${userId}`, { text: t });
       setText('');
-      setData((d) => (d.messages.some((x) => x.id === m.id) ? d : { ...d, messages: [...d.messages, m] }));
+      setData((d) => (!d || d.messages.some((x) => x.id === m.id) ? d : { ...d, messages: [...d.messages, m] }));
     } catch (x) { setError(x.message); } finally { setSending(false); }
   };
 

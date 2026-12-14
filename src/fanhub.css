@@ -433,3 +433,18 @@
 .auth__or { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; color: rgba(42, 13, 31, 0.5); font: 500 12px var(--sans); }
 .auth__or::before, .auth__or::after { content: ''; flex: 1; height: 1px; background: rgba(42, 13, 31, 0.12); }
 .auth__reset { display: grid; gap: 8px; }
+
+/* ---------- Android app only (html.is-app, set in native.js) ---------- */
+/* No grey tap flash or press "squish" when touching things */
+html.is-app, html.is-app * { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+html.is-app .club-btn:active, html.is-app .hub__card:active, html.is-app .chip:active, html.is-app .story-ring:active,
+html.is-app .bnav .bnav__item:active, html.is-app .bnav .bnav__fab:active, html.is-app .follow-btn:active,
+html.is-app .party-reacts button:active { transform: none !important; }
+html.is-app .bnav__fab--plum:active { transform: translateY(-6px) !important; }
+html.is-app .bnav .bnav__fab--plum:active { transform: none !important; }
+/* Location isn't used in the app */
+html.is-app .loc-chip { display: none !important; }
+.is-app .sheet--auth {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

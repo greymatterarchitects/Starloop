@@ -1,18 +1,20 @@
 // Fan accounts (email + password), celebrity clubs, posts & goal campaigns, comments, shares,
-// release check-ins, badges and notifications. Persisted to server/.data/db.json.
+// release check-ins, badges and notifications.
 import { within } from './util.js';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { fileURLToPath } from 'node:url';
 import { DATA_DIR } from './paths.js';
-import { redis, storageKind } from './storage.js';
+import { redis, storageKind, turso } from './storage.js';
 import { findStar, industryStars, allStars } from './wiki.js';
 import { news } from './news.js';
 import { birthdays, daysToBirthday, nextRelease, starFacts } from './facts.js';
-import { publish, recent, stream, online } from './bus.js';
+import { publish, recent, scrub, stream, online } from './bus.js';
 import { handleUpload } from '@vercel/blob/client';
+import { del as deleteBlob } from '@vercel/blob';
 
 const DIR = DATA_DIR;
 const FILE = path.join(DIR, 'db.json');
@@ -20,23 +22,42 @@ export const UPLOADS = path.join(DIR, 'uploads');
 fs.mkdirSync(UPLOADS, { recursive: true });
 
 const empty = () => ({ resets: {}, wallets: {}, starOnce: {}, redeems: [], predictions: {}, users: {}, sessions: {}, clubs: {}, starFollows: {}, fanFollows: {}, posts: [], checkins: {}, quiz: {}, notifications: [], bestRank: {}, battles: {}, dms: {}, dmRead: {}, campaigns: {}, cityVotes: {} });
-let db = empty();
-if (!redis) { try { db = { ...empty(), ...JSON.parse(fs.readFileSync(FILE, 'utf8')) }; } catch { db = empty(); } }
+const durable = turso || redis;
+const createState = () => ({ data: empty(), version: null, dirty: false, scores: new Map(), counted: new Map(), after: [] });
+const processState = createState();
+if (!durable) {
+  try { Object.assign(processState.data, JSON.parse(fs.readFileSync(FILE, 'utf8'))); } catch {}
+}
+const requests = new AsyncLocalStorage();
+const fanState = () => requests.getStore() || processState;
+const db = new Proxy({}, {
+  get: (_, key) => fanState().data[key],
+  set: (_, key, value) => Reflect.set(fanState().data, key, value),
+});
 console.log(`Fan data storage: ${storageKind}`);
 
-/* Redis mode: the whole fan database is one JSON document plus a version stamp.
+/* Durable storage: the fan database is one JSON document plus a version stamp.
    Every request reloads it if another server instance changed it, and writes it back before responding. */
 const DB_KEY = 'starloop:db', VER_KEY = 'starloop:ver';
-let loadedVer = null, dirty = false;
-const scoreMemo = new Map();
+// The last document this server saw, as text. Each request parses its own copy, so two requests running at
+// the same time can never overwrite (or save) each other's half-finished changes.
+let lastSeen = { version: null, text: null };
 export async function ensureFresh(force = false) {
-  if (!redis) return;
-  const ver = await redis.get(VER_KEY);
-  if (!force && ver !== null && String(ver) === String(loadedVer)) return;
-  scoreMemo.clear();
-  const doc = ver === null ? null : await redis.get(DB_KEY);
-  db = { ...empty(), ...(typeof doc === 'string' ? JSON.parse(doc) : doc || {}) };
-  loadedVer = ver;
+  if (!durable) return;
+  const state = fanState();
+  const snapshot = turso ? await turso.load() : null;
+  const version = turso ? snapshot.version : await redis.get(VER_KEY);
+  if (!force && version !== null && String(version) === String(state.version)) return;
+  let text = version !== null && String(version) === String(lastSeen.version) ? lastSeen.text : null;
+  if (text === null) {
+    const document = turso ? snapshot.document : version === null ? null : await redis.get(DB_KEY);
+    text = typeof document === 'string' ? document : JSON.stringify(document || {});
+    lastSeen = { version, text };
+  }
+  state.data = { ...empty(), ...JSON.parse(text) };
+  state.scores.clear();
+  state.version = version;
+  state.dirty = false;
 }
 // Saves only if nobody else saved since we loaded (otherwise their change would be silently lost).
 // Returns false on a conflict; the request is then re-run on fresh data.
@@ -46,19 +67,24 @@ redis.call('SET', KEYS[1], ARGV[1])
 redis.call('SET', KEYS[2], ARGV[2])
 return 1`;
 export async function flush() {
-  if (!redis || !dirty) return true;
+  const state = fanState();
+  if (!durable || !state.dirty) return true;
   const ver = `${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-  const ok = await redis.eval(CAS, [DB_KEY, VER_KEY], [JSON.stringify(db), ver, loadedVer === null ? '' : String(loadedVer)]);
-  if (Number(ok) !== 1) return false;
-  dirty = false;
-  loadedVer = ver;
+  const document = JSON.stringify(state.data);
+  const saved = turso
+    ? await turso.replace(document, ver, state.version)
+    : Number(await redis.eval(CAS, [DB_KEY, VER_KEY], [document, ver, String(state.version ?? '')])) === 1;
+  if (!saved) return false;
+  state.dirty = false;
+  state.version = ver;
+  lastSeen = { version: ver, text: document };
   return true;
 }
-// Local mode: write-through on every change (atomic rename). Redis mode: mark dirty; flush() persists.
 const save = () => {
-  scoreMemo.clear();
-  if (redis) { dirty = true; return; }
-  fs.writeFileSync(`${FILE}.tmp`, JSON.stringify(db));
+  const state = fanState();
+  state.scores.clear();
+  if (durable) { state.dirty = true; return; }
+  fs.writeFileSync(`${FILE}.tmp`, JSON.stringify(state.data));
   fs.renameSync(`${FILE}.tmp`, FILE);
 };
 
@@ -70,7 +96,10 @@ const BAD_WORDS = /\b(f+u+c+k+\w*|bitch\w*|bastard|madarchod|behenchod|bhenchod|
 const tidy = (s, n) => clean(s, n).replace(BAD_WORDS, (w) => '*'.repeat(w.length));
 // Display names: no swear words, and nothing that pretends to be official or a star's own account.
 const nameProblem = (name) => (BAD_WORDS.test(name) ? (BAD_WORDS.lastIndex = 0, 'Please pick a different name') : /\b(official|verified|admin|starloop)\b/i.test(name) ? 'Names can’t include “official”, “verified”, “admin” or “StarLoop”' : '');
-const starKey = (s) => clean(s, 200);
+// Words like "constructor" or "__proto__" mean something to JavaScript itself, so they can never be an id.
+const unsafeId = (s) => String(s) in {};
+const starKey = (s) => { const k = clean(s, 200); need(!unsafeId(k), 'Unknown star', 404); return k; };
+const refOf = (req) => { const r = String(req.body?.ref || ''); return /^[a-f0-9]{16}$/.test(r) && db.users[r] ? r : null; };
 const now = () => new Date().toISOString();
 const err = (msg, status = 400) => Object.assign(new Error(msg), { status });
 const need = (cond, msg, status = 400) => { if (!cond) throw err(msg, status); };
@@ -120,7 +149,10 @@ async function hit(key, windowSec) {
   return ++e.n;
 }
 async function limit(key, max, windowSec, msg) {
-  const n = await hit(key, windowSec);
+  // A request that is re-run after a save conflict counts once, not once per try.
+  const { counted } = fanState(), mine = requests.getStore() ? counted.get(key) : undefined;
+  const n = mine ?? await hit(key, windowSec);
+  counted.set(key, n);
   need(n <= max, msg, 429);
 }
 const ipOf = (req) => String(req.ip || req.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
@@ -133,7 +165,7 @@ function passwordProblem(pw, email, name) {
   if (!/[a-z]/i.test(pw) || !/[^a-z]/i.test(pw)) return 'Use letters and at least one number or symbol';
   const low = pw.toLowerCase();
   if (COMMON_PASSWORDS.has(low) || /^(.)\1+$/.test(pw)) return 'That password is too common. Pick something harder to guess';
-  const local = email.split('@')[0];
+  const local = String(email || '').split('@')[0].toLowerCase(); // accounts made with a mobile number have no email
   if ((local.length >= 4 && low.includes(local)) || (name.length >= 4 && low.includes(name.toLowerCase().replace(/\s+/g, '')))) return 'Don’t use your email or name in your password';
   return null;
 }
@@ -149,13 +181,28 @@ function publicUser(u) {
 const pendingImages = [];
 /** Serve an uploaded image stored in Redis (used by /uploads when the file isn't on disk). */
 export async function readImage(name) {
-  if (!redis || !/^[a-f0-9]{16}.(jpg|png|webp|gif)$/.test(name)) return null;
-  const b64 = await redis.get(`starloop:img:${name}`);
+  if (!/^[a-f0-9]{16}\.(jpg|png|webp|gif)$/.test(name)) return null;
+  const b64 = redis ? await redis.get(`starloop:img:${name}`) : turso ? await turso.getImage(name) : null;
   return b64 ? Buffer.from(String(b64), 'base64') : null;
 }
 async function flushImages() {
-  while (pendingImages.length) { const [k, v] = pendingImages.shift(); await redis.set(k, v); }
+  while (pendingImages.length) { const [k, v] = pendingImages.shift(); if (redis) await redis.set(k, v); else await turso.putImage(k.slice('starloop:img:'.length), v); }
 }
+/** Erases uploaded photos/videos from storage, once the change that removed them is saved. */
+function dropMedia(urls) {
+  const list = [...new Set(urls.filter(Boolean))];
+  if (!list.length) return;
+  afterSave(async () => {
+    for (const u of list) {
+      const name = /^\/uploads\/([a-f0-9]{16}\.(?:jpg|png|webp|gif))$/.exec(u)?.[1];
+      if (name) {
+        if (redis) await redis.del(`starloop:img:${name}`); else if (turso) await turso.deleteImage(name); else fs.rmSync(path.join(UPLOADS, name), { force: true });
+      } else if (videoReady() && VIDEO_URL.test(u)) await deleteBlob(u);
+    }
+  });
+}
+/** Runs once the request's changes are safely stored (so a re-run request never sends anything twice). */
+const afterSave = (fn) => fanState().after.push(fn);
 
 function saveImage(dataUrl) {
   if (!dataUrl) return null;
@@ -164,7 +211,7 @@ function saveImage(dataUrl) {
   const buf = Buffer.from(m[2], 'base64');
   need(buf.length <= 3 * 1024 * 1024, 'Image too large (max 3 MB)');
   const name = `${newId()}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`;
-  if (redis) {
+  if (durable) {
     need(buf.length <= 700 * 1024, 'Image too large for cloud storage (max 700 KB after resizing)');
     pendingImages.push([`starloop:img:${name}`, m[2]]);
   } else fs.writeFileSync(path.join(UPLOADS, name), buf);
@@ -173,13 +220,17 @@ function saveImage(dataUrl) {
 
 /* ---------- notifications ---------- */
 function notify(userId, type, text, link, actorId) {
-  if (!userId || userId === actorId || !db.users[userId]) return;
+  if (!userId || userId === actorId || !db.users[userId] || blocked(userId, actorId)) return;
+  // Tapping like/unlike (or follow/unfollow...) again and again alerts the other fan only once.
+  if (actorId && ['like', 'follow', 'campaign', 'squad'].includes(type)
+    && db.notifications.some((n) => n.userId === userId && n.actorId === actorId && n.type === type && n.link === link)) return;
   db.notifications.push({ id: newId(), userId, type, text, link, actorId: actorId || null, at: now(), read: false });
   if (db.notifications.length > 5000) db.notifications.splice(0, db.notifications.length - 5000);
 }
 
 /* ---------- engagement & ranking ---------- */
 function fanScores(star) {
+  const scoreMemo = fanState().scores;
   if (scoreMemo.has(star)) return scoreMemo.get(star);
   const out = computeScores(star);
   scoreMemo.set(star, out);
@@ -291,7 +342,7 @@ function postView(p, viewer) {
     user: publicUser(db.users[p.userId]),
     likes: p.likes.length, liked: !!viewer && p.likes.includes(viewer),
     shares: Object.values(p.shares).reduce((a, b) => a + b, 0),
-    comments: p.comments.map((c) => ({ ...c, user: publicUser(db.users[c.userId]), canDelete: !!viewer && (viewer === c.userId || viewer === p.userId || isAdmin(viewer)) })),
+    comments: p.comments.filter((c) => !blocked(viewer, c.userId)).map((c) => ({ ...c, user: publicUser(db.users[c.userId]), canDelete: !!viewer && (viewer === c.userId || viewer === p.userId || isAdmin(viewer)) })),
     canEdit: !!viewer && viewer === p.userId, canDelete: !!viewer && (viewer === p.userId || isAdmin(viewer)), edited: p.editedAt || null,
   };
 }
@@ -310,31 +361,42 @@ export const fanRouter = express.Router();
 /** Filled in by server/extras.js (levels, frames, pinned badges...). */
 export const hooks = { profile: () => ({}) };
 fanRouter.use(express.json({ limit: '5mb' }));
-fanRouter.use(async (req, res, next) => {
-  try { await ensureFresh(); } catch (e) { return res.status(503).json({ error: `Storage unavailable: ${e.message}` }); }
-  req.uid = userFromReq(req);
-  next();
+fanRouter.use((req, res, next) => {
+  let parts = [];
+  try { parts = req.path.split('/').filter(Boolean).map(decodeURIComponent); } catch { return res.status(400).json({ error: 'Bad address' }); }
+  if (parts.some(unsafeId)) return res.status(404).json({ error: 'Not found' });
+  const load = async () => {
+    try { await ensureFresh(); } catch (error) {
+      console.error('Fan storage unavailable:', error.code || error.name);
+      return res.status(503).json({ error: 'Account storage is temporarily unavailable. Please try again.' });
+    }
+    req.uid = userFromReq(req);
+    next();
+  };
+  return durable ? requests.run(createState(), load) : load();
 });
 
 const route = (fn) => async (req, res) => {
   for (let attempt = 0; ; attempt++) {
+    fanState().after.length = 0;
     try {
       const out = await fn(req, res);
       if (req.uid && db.users[req.uid]?.invitedBy && !db.users[req.uid].referralPaid) settleReferral(req.uid);
-      if (redis) {
+      if (durable) {
         await flushImages();
         if (!(await flush())) {
           // Someone else saved first: reload their version and run this request again on top of it.
-          dirty = false;
+          fanState().dirty = false;
           await ensureFresh(true);
           req.uid = userFromReq(req);
-          if (attempt < 4) continue;
+          if (attempt < 9) { await new Promise((r) => setTimeout(r, Math.random() * 40 * (attempt + 1))); continue; }
           throw err('StarLoop is busy right now. Please try again', 503);
         }
       }
+      for (const fn of fanState().after.splice(0)) await Promise.resolve().then(fn).catch((e) => console.warn('after save:', e.message));
       if (out !== undefined) res.json(out);
     } catch (e) {
-      if (dirty && redis) { dirty = false; await ensureFresh(true).catch(() => {}); } // drop half-done changes
+      if (durable && fanState().dirty) await ensureFresh(true).catch(() => {}); // drop half-done changes
       res.status(e.status || 500).json({ error: e.message });
     }
     return;
@@ -363,7 +425,7 @@ fanRouter.post('/auth/signup', route(async (req) => {
   need(!Object.values(db.users).some((u) => u.email === email), 'An account with this email already exists. Log in instead', 409);
   await limit(`signup:${ipOf(req)}`, 10, 3600, 'Too many new accounts from this network. Try again in an hour');
   const id = newId();
-  const ref = clean(req.body?.ref, 20);
+  const ref = refOf(req);
   db.users[id] = { id, email, pass: hashPassword(pw), name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null, net: netOf(req) };
   await sendVerify(db.users[id]).catch(() => {});
   if (db.users[ref]) notify(ref, 'invite', `${name} joined StarLoop from your invite`, `/fan/${id}`, id);
@@ -420,11 +482,20 @@ fanRouter.post('/auth/google', route(async (req) => {
     const name = clean(req.body?.name || fb.displayName, 30);
     if (name.length < 2 || nameProblem(name) || req.body?.adult !== true) return { needName: true, suggested: clean(fb.displayName, 30) };
     await limit(`signup:${ipOf(req)}`, 10, 3600, 'Too many new accounts from this network. Try again in an hour');
-    const id = newId(), ref = clean(req.body?.ref, 20);
+    const id = newId(), ref = refOf(req);
     u = db.users[id] = { id, email, verified: true, name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null, net: netOf(req) };
     if (db.users[ref]) notify(ref, 'invite', `${name} joined StarLoop from your invite`, `/fan/${id}`, id);
   }
   need(!u.banned, 'This account has been suspended for breaking the rules', 403);
+  if (!u.verified) {
+    // Nobody had proved they own this email until now, so whoever made the account may not be its owner.
+    // Google just proved it: drop the old password, number and sign-ins, and keep only this one.
+    const hadPassword = !!u.pass;
+    delete u.pass; delete u.phone;
+    for (const [k, s] of Object.entries(db.sessions)) if (s.userId === u.id) delete db.sessions[k];
+    for (const list of [db.resets, db.verifies]) for (const [k, r] of Object.entries(list || {})) if (r.userId === u.id) delete list[k];
+    if (hadPassword) notify(u.id, 'security', 'Your email is confirmed with Google. For safety your old password was removed. You can set a new one in Profile → Account security.', '/profile');
+  }
   u.verified = true;
   const token = newSession(u.id);
   save();
@@ -438,7 +509,7 @@ fanRouter.post('/auth/phone/reset', route(async (req) => {
   const phone = (await firebaseUser(req.body?.idToken))?.phoneNumber;
   need(/^\+\d{8,15}$/.test(phone || ''), 'That code has expired. Please try again', 401);
   const u = Object.values(db.users).find((x) => x.phone === phone);
-  need(u, 'No account uses this number. Add your number in Profile → Account & security first, or sign in with OTP to create one', 404);
+  need(u, 'No account uses this number. If you joined with email, log in with Google using the same email, then add your number in Profile → Account security', 404);
   need(!u.banned, 'This account has been suspended for breaking the rules', 403);
   const pw = String(req.body?.password || '').slice(0, 200);
   const problem = passwordProblem(pw, u.email, u.name);
@@ -454,6 +525,7 @@ fanRouter.post('/auth/phone/reset', route(async (req) => {
 fanRouter.post('/me/phone', route(async (req) => {
   const uid = authed(req);
   need(phoneReady(), 'Mobile verification isn’t available yet', 503);
+  await limit(`addphone:${uid}`, 10, 3600, 'Too many attempts. Try again in an hour');
   const phone = (await firebaseUser(req.body?.idToken))?.phoneNumber;
   need(/^\+\d{8,15}$/.test(phone || ''), 'That code has expired. Please try again', 401);
   need(!Object.values(db.users).some((x) => x.phone === phone && x.id !== uid), 'This number is already used by another account', 409);
@@ -474,7 +546,7 @@ fanRouter.post('/auth/phone', route(async (req) => {
     need(!nameProblem(name), nameProblem(name));
     need(req.body?.adult === true, 'You must be 18 or older to join');
     await limit(`signup:${ipOf(req)}`, 10, 3600, 'Too many new accounts from this network. Try again in an hour');
-    const id = newId(), ref = clean(req.body?.ref, 20);
+    const id = newId(), ref = refOf(req);
     u = db.users[id] = { id, email: null, phone, verified: true, name, handle: name.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 18) + id.slice(0, 4), createdAt: now(), invitedBy: db.users[ref] ? ref : null, net: netOf(req) };
     if (db.users[ref]) notify(ref, 'invite', `${name} joined StarLoop from your invite`, `/fan/${id}`, id);
   }
@@ -488,7 +560,8 @@ fanRouter.post('/auth/phone', route(async (req) => {
 fanRouter.post('/auth/password', route(async (req) => {
   const uid = authed(req), u = db.users[uid];
   await limit(`pwchange:${uid}`, 5, 900, 'Too many attempts. Wait 15 minutes and try again');
-  need(checkPassword(String(req.body?.current || '').slice(0, 200), u.pass), 'Your current password is wrong', 401);
+  // Fans who joined with Google or a mobile number have no password yet: they can set their first one.
+  if (u.pass) need(checkPassword(String(req.body?.current || '').slice(0, 200), u.pass), 'Your current password is wrong', 401);
   const next = String(req.body?.next || '').slice(0, 200);
   const problem = passwordProblem(next, u.email, u.name);
   need(!problem, problem);
@@ -663,6 +736,7 @@ fanRouter.post('/users/:id/follow', route((req) => {
   need(db.users[target] && by !== target, 'Invalid follow');
   const list = (db.fanFollows[by] ||= []);
   const i = list.indexOf(target);
+  need(i >= 0 || (!blocked(target, by) && !blocked(by, target)), 'You can’t follow this fan');
   if (i >= 0) list.splice(i, 1);
   else { list.push(target); notify(target, 'follow', `${db.users[by].name} started following you`, `/fan/${by}`, by); }
   save();
@@ -679,19 +753,26 @@ fanRouter.get('/club/:starId', route((req) => {
     // Club rank by members: #1 is the biggest club; clubs with no members are unranked.
     clubRank: club.members.length ? 1 + Object.values(db.clubs).filter((c) => (c.members?.length || 0) > club.members.length).length : null,
     clubCount: Object.values(db.clubs).filter((c) => c.members?.length).length,
-    champion: battleChampion(star), artTop: weeklyArt(star).slice(0, 3).map((p) => postView(p, viewer)),
+    champion: battleChampion(star), artTop: weeklyArt(star).filter((p) => !blocked(viewer, p.userId)).slice(0, 3).map((p) => postView(p, viewer)),
     joined: !!viewer && club.members.includes(viewer), following: !!viewer && followers.some((f) => (f.id || f) === viewer),
     ...(() => { const all = fanScores(star), i = viewer ? all.findIndex((f) => f.user?.id === viewer) : -1; return { topFans: all.slice(0, 20), myRank: i >= 0 ? i + 1 : null, myPoints: i >= 0 ? all[i].points : 0, totalFans: all.length }; })(),
-    posts: db.posts.filter((p) => p.starId === star).sort((a, b) => b.at.localeCompare(a.at)).map((p) => postView(p, viewer)),
+    posts: db.posts.filter((p) => p.starId === star && !blocked(viewer, p.userId)).sort((a, b) => b.at.localeCompare(a.at)).map((p) => postView(p, viewer)),
   };
 }));
 
-const starMeta = (body) => ({ starName: clean(body?.starName, 80), starImage: clean(body?.starImage, 500) });
+/** A star's name and photo, always from our own star list: never from the fan's request, or anyone could rename a club. */
+async function starMeta(star) {
+  const found = await within(findStar(star).then((s) => ({ s })), 6000, null);
+  const club = db.clubs[star];
+  need(!found || found.s || club, 'Unknown star', 404); // the list answered and has no such star
+  if (found?.s) return { starName: found.s.name, starImage: found.s.image || '' };
+  return { starName: club?.starName || star.replace(/_/g, ' ').replace(/ \(.*\)$/, ''), starImage: club?.starImage || '' };
+}
 
-fanRouter.post('/club/:starId/join', route((req) => {
-  const by = authed(req), star = starKey(req.params.starId);
+fanRouter.post('/club/:starId/join', route(async (req) => {
+  const by = authed(req), star = starKey(req.params.starId), meta = await starMeta(star);
   const club = (db.clubs[star] ||= { members: [] });
-  Object.assign(club, starMeta(req.body));
+  Object.assign(club, meta);
   const i = club.members.indexOf(by);
   i >= 0 ? club.members.splice(i, 1) : club.members.push(by);
   rankAlerts(star, club.starName);
@@ -699,19 +780,20 @@ fanRouter.post('/club/:starId/join', route((req) => {
   return { joined: i < 0, members: club.members.length };
 }));
 
-fanRouter.post('/club/:starId/follow', route((req) => {
-  const by = authed(req), star = starKey(req.params.starId);
+fanRouter.post('/club/:starId/follow', route(async (req) => {
+  const by = authed(req), star = starKey(req.params.starId), meta = await starMeta(star);
   const list = (db.starFollows[star] ||= []);
   const i = list.findIndex((f) => (f.id || f) === by);
   if (i >= 0) list.splice(i, 1);
-  else list.push({ id: by, at: now(), ...starMeta(req.body) });
+  else list.push({ id: by, at: now(), ...meta });
   save();
   return { following: i < 0, followers: list.length };
 }));
 
 fanRouter.post('/club/:starId/posts', route(async (req) => {
-  await limit(`post:${req.uid}`, 20, 3600, 'You’re posting a lot. Take a short break and try again later');
-  const userId = authed(req), star = starKey(req.params.starId), { text, kind, image, goal, endsAt, title } = req.body || {};
+  const userId = authed(req), star = starKey(req.params.starId);
+  await limit(`post:${userId}`, 20, 3600, 'You’re posting a lot. Take a short break and try again later');
+  const meta = await starMeta(star), { text, kind, image, goal, endsAt, title } = req.body || {};
   const t = tidy(text, 1000);
   const video = videoReady() && VIDEO_URL.test(String(req.body?.video || '')) ? String(req.body.video).slice(0, 400) : null;
   const ttl = kind === 'campaign' ? tidy(title, 80) : '';
@@ -725,7 +807,7 @@ fanRouter.post('/club/:starId/posts', route(async (req) => {
   const end = isCampaign && endsAt ? new Date(endsAt) : null;
   if (end) need(!isNaN(end) && end > new Date(), 'End date must be in the future');
   const p = {
-    id: newId(), starId: star, ...starMeta(req.body), userId, kind: isCampaign ? 'campaign' : CONTEST.includes(kind) ? kind : 'post', ...(CONTEST.includes(kind) ? { artVotes: [] } : {}),
+    id: newId(), starId: star, ...meta, userId, kind: isCampaign ? 'campaign' : CONTEST.includes(kind) ? kind : 'post', ...(CONTEST.includes(kind) ? { artVotes: [] } : {}),
     text: t, image: saveImage(image), ...(video ? { video } : {}), at: now(), likes: [], shares: {}, comments: [],
     ...(isCampaign ? { title: ttl, goal: g, endsAt: end ? end.toISOString() : null, backers: [userId] } : {}),
   };
@@ -737,7 +819,7 @@ fanRouter.post('/club/:starId/posts', route(async (req) => {
 }));
 
 const findPost = (id) => { const p = db.posts.find((x) => x.id === id); need(p, 'Post not found', 404); return p; };
-const postLink = (p) => `/star/${encodeURIComponent(p.starId)}`;
+const postLink = (p) => `/post/${p.id}`;
 
 fanRouter.post('/posts/:id/comments', route(async (req) => {
   const userId = authed(req), p = findPost(req.params.id), t = tidy(req.body?.text, 500);
@@ -769,6 +851,7 @@ fanRouter.post('/posts/:id/delete', route((req) => {
   const key = `post:${p.userId}:${p.id}`;
   if (db.starOnce?.[key] && db.users[p.userId]) { delete db.starOnce[key]; addStars(p.userId, 'post', -STARS.post, 'Post deleted'); }
   db.posts = db.posts.filter((x) => x.id !== p.id);
+  dropMedia([p.image, p.video]);
   db.notifications = db.notifications.filter((n) => !String(n.link || '').includes(p.id));
   save();
   return { ok: true };
@@ -884,9 +967,9 @@ fanRouter.post('/club/:starId/release/:filmQid', route(async (req) => {
     // FDFS = marked "going" before release, or "watched" on the release day itself (India time).
     const today = new Date(Date.now() + IST).toISOString().slice(0, 10);
     const fdfs = !!film.date && ((status === 'going' && today <= film.date) || (status === 'watched' && today === film.date) || !!c.fans[uid]?.fdfs);
-    const city = clean(String(req.body?.city || '').replace(/^Nears+/i, ''), 40) || c.fans[uid]?.city || null;
-    const review = status === 'watched' ? clean(req.body?.review, 280) || c.fans[uid]?.review || '' : '';
-    c.fans[uid] = { ...c.fans[uid], status, rating: r, at: now(), fdfs, city, review };
+    const city = cityName(req.body?.city) || c.fans[uid]?.city || null;
+    const review = status === 'watched' ? tidy(req.body?.review, 280) || c.fans[uid]?.review || '' : '';
+    c.fans[uid] = { ...c.fans[uid], status, rating: r ?? (status === 'watched' ? c.fans[uid]?.rating ?? null : null), at: now(), fdfs, city, review };
   }
   rankAlerts(starId, star.name);
   save();
@@ -967,7 +1050,7 @@ fanRouter.post('/posts/:id/vote', route((req) => {
 
 fanRouter.get('/art/top', route((req) => {
   const star = req.query.starId ? starKey(req.query.starId) : null;
-  return weeklyArt(star).slice(0, 3).map((p) => postView(p, req.uid));
+  return weeklyArt(star).filter((p) => !blocked(req.uid, p.userId)).slice(0, 3).map((p) => postView(p, req.uid));
 }));
 
 /* ---------- star vs star battles (one per industry per week) ---------- */
@@ -1192,10 +1275,10 @@ fanRouter.get('/feed', route(async (req) => {
   const starIds = new Set(stars.map((x) => x.s.id));
   const reasonFor = Object.fromEntries(stars.map((x) => [x.s.id, x.reason]));
   const fanItems = db.posts
-    .filter((p) => (personal ? starIds.has(p.starId) : true) && p.userId !== uid)
+    .filter((p) => (personal ? starIds.has(p.starId) : true) && p.userId !== uid && !blocked(uid, p.userId))
     .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20)
     .map((p) => ({ type: 'fan', key: p.id, at: p.at, post: postView(p, uid), reason: reasonFor[p.starId] || null }));
-  const art = weeklyArt(null).slice(0, 3).map((p, i) => ({ type: 'fan', key: `art-${p.id}`, at: p.at, post: postView(p, uid), reason: `Fan Art of the Week · #${i + 1}` }));
+  const art = weeklyArt(null).filter((p) => !blocked(uid, p.userId)).slice(0, 3).map((p, i) => ({ type: 'fan', key: `art-${p.id}`, at: p.at, post: postView(p, uid), reason: `Fan Art of the Week · #${i + 1}` }));
   const seen = new Set(art.map((a) => a.post.id));
   const rest = [...newsItems, ...fanItems].filter((x) => !seen.has(x.key) && seen.add(x.key)).sort((a, b) => (b.at || '').localeCompare(a.at || ''));
   return { personal, items: [...art, ...rest].slice(0, 40) };
@@ -1274,8 +1357,8 @@ fanRouter.post('/party/:starId/react', route(async (req) => {
 
 fanRouter.post('/party/:starId/poll', route(async (req) => {
   const { uid, room } = await openParty(req);
-  const question = clean(req.body?.question, 120);
-  const options = (Array.isArray(req.body?.options) ? req.body.options : []).map((o) => clean(o, 40)).filter(Boolean).slice(0, 4);
+  const question = tidy(req.body?.question, 120);
+  const options = (Array.isArray(req.body?.options) ? req.body.options : []).map((o) => tidy(o, 40)).filter(Boolean).slice(0, 4);
   need(question && options.length >= 2, 'Add a question and at least 2 options');
   await limit(`react:${uid}`, 1, 1, 'ok').catch(() => {});
   need(!room.poll || Date.now() - new Date(room.poll.at).getTime() > 3 * 60_000, 'A poll is already running, try again in a few minutes');
@@ -1334,8 +1417,7 @@ fanRouter.get('/dm/:userId', route((req) => {
   db.dms ||= {};
   const key = convKey(uid, other);
   const conv = db.dms[key];
-  ((db.dmRead ||= {})[uid] ||= {})[key] = now();
-  save();
+  if (conv && unreadIn(conv, uid)) { ((db.dmRead ||= {})[uid] ||= {})[key] = now(); save(); } // only write when something new was read
   return {
     user: publicUser(db.users[other]),
     followsYou: (db.fanFollows[other] || []).includes(uid),
@@ -1363,8 +1445,9 @@ fanRouter.post('/dm/:userId', route(async (req) => {
   const isNew = conv.messages.length === 1 || !conv.messages.slice(0, -1).some((m) => m.from === uid);
   if (isNew) notify(other, 'message', `${db.users[uid].name} sent you a message`, `/messages/${uid}`, uid);
   save();
-  await pushTo(other, 'dm', { ...msg, mine: false, user: publicUser(db.users[uid]) });
-  await pushTo(uid, 'dm', { ...msg, mine: true, to: other });
+  const sender = publicUser(db.users[uid]);
+  afterSave(() => pushTo(other, 'dm', { ...msg, mine: false, user: sender }));
+  afterSave(() => pushTo(uid, 'dm', { ...msg, mine: true, to: other }));
   return { ...msg, mine: true };
 }));
 
@@ -1382,8 +1465,8 @@ fanRouter.post('/dm/:userId/:msgId/delete', route(async (req) => {
   need(m.from === uid, 'You can only delete your own messages', 403);
   conv.messages = conv.messages.filter((x) => x.id !== m.id);
   save();
-  await pushTo(other, 'dmdelete', { id: m.id, from: uid });
-  await pushTo(uid, 'dmdelete', { id: m.id, to: other });
+  afterSave(() => pushTo(other, 'dmdelete', { id: m.id, from: uid }));
+  afterSave(() => pushTo(uid, 'dmdelete', { id: m.id, to: other }));
   return { ok: true };
 }));
 
@@ -1497,7 +1580,7 @@ fanRouter.post('/stars/shared', route((req) => {
 // Someone opened a shared link (?by=<fan>): the sharer earns share Stars (max 5 a day),
 // once per visitor network per day, never for opening your own link.
 fanRouter.post('/stars/visit', route(async (req) => {
-  const by = clean(req.body?.by, 20); // the sharer (from ?sb=)
+  const by = String(req.body?.by || '').replace(/[^a-f0-9]/g, '').slice(0, 16); // the sharer (from ?sb=)
   if (!db.users[by] || by === req.uid) return { ok: true };
   const net = netOf(req);
   if (net === db.users[by].net) return { ok: true };
@@ -1528,7 +1611,8 @@ fanRouter.post('/stars/redeem', route((req) => {
 
 /* ----- admin: pay redemption requests by hand ----- */
 const ADMINS = String(process.env.STARLOOP_ADMINS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
-const isAdmin = (uid) => !!uid && ADMINS.includes(String(db.users[uid]?.email || '').toLowerCase());
+// The email must be confirmed (Google sign-in or an emailed link), so nobody becomes admin by typing the admin's address.
+const isAdmin = (uid) => !!uid && !!db.users[uid]?.verified && ADMINS.includes(String(db.users[uid].email || '').toLowerCase());
 fanRouter.get('/admin/me', route((req) => ({ admin: isAdmin(req.uid) })));
 fanRouter.get('/admin/redeems', route((req) => {
   need(isAdmin(authed(req)), 'Admins only', 403);
@@ -1677,7 +1761,7 @@ export function fanBase(starId) {
 
 /** Shared helpers for server/extras.js (fan levels, club wars, squads, digests...). */
 export const core = {
-  get db() { return db; }, save, notify, fanScores, publicUser, badgesFor, inviteStats, wallet, addStars, award, authed, route,
+  get db() { return fanState().data; }, save, notify, fanScores, publicUser, badgesFor, inviteStats, wallet, addStars, award, authed, route,
   clean, tidy, nameProblem, starKey, need, newId, now, todayIST, weekKey, weekStart, IST, isAdmin, saveImage, limit, ipOf, findPost, postView, rankAlerts, hypeOf,
 };
 
@@ -1698,7 +1782,12 @@ fanRouter.post('/users/:id/block', route((req) => {
   need(db.users[other] && other !== uid, 'Fan not found', 404);
   const list = ((db.blocks ||= {})[uid] ||= []);
   const i = list.indexOf(other);
-  if (i >= 0) list.splice(i, 1); else { list.push(other); (db.fanFollows[uid] ||= []).splice(0); db.fanFollows[uid] = (db.fanFollows[uid] || []).filter((x) => x !== other); }
+  if (i >= 0) list.splice(i, 1);
+  else {
+    list.push(other);
+    // Blocking ends the follow in both directions, and only between these two fans.
+    for (const [a, b] of [[uid, other], [other, uid]]) if (db.fanFollows[a]) db.fanFollows[a] = db.fanFollows[a].filter((x) => x !== b);
+  }
   save();
   return { blocked: i < 0 };
 }));
@@ -1773,6 +1862,19 @@ fanRouter.post('/me/delete', route(async (req) => {
   await limit(`delete:${uid}`, 5, 3600, 'Too many attempts. Try again in an hour');
   if (u.pass) need(checkPassword(String(req.body?.password || '').slice(0, 200), u.pass), 'Wrong password', 401);
   const gone = (x) => x === uid || x?.id === uid;
+  const without = (list) => (list || []).filter((x) => !gone(x));
+  dropMedia([u.avatar, ...db.posts.filter((p) => p.userId === uid).flatMap((p) => [p.image, p.video]), ...Object.values(db.checkins).map((c) => c.fans?.[uid]?.photo)]);
+  // Live copies of their messages: chat rooms, watch parties and private chats.
+  const partners = Object.values(db.dms || {}).filter((c) => c.members?.includes(uid)).map((c) => c.members.find((m) => m !== uid));
+  const parties = Object.entries(db.checkins).filter(([, c]) => c.fans?.[uid]).map(([qid]) => `party:${qid}`);
+  const wrote = (d) => !!d && (d.userId === uid || d.user?.id === uid || d.by?.id === uid || d.from === uid || d.to === uid);
+  afterSave(async () => {
+    for (const ch of [...['all', ...BATTLE_INDUSTRIES].map((r) => `chat:${r}`), ...parties]) {
+      for (const d of await scrub(ch, wrote)) if (d.id) await publish(ch, 'delete', { id: d.id });
+    }
+    for (const other of partners) await scrub(`dm:${other}`, wrote);
+    await scrub(`dm:${uid}`, () => true);
+  });
   for (const [k, s] of Object.entries(db.sessions)) if (s.userId === uid) delete db.sessions[k];
   db.posts = db.posts.filter((p) => p.userId !== uid);
   for (const p of db.posts) {
@@ -1780,6 +1882,7 @@ fanRouter.post('/me/delete', route(async (req) => {
     if (Array.isArray(p.likes)) p.likes = p.likes.filter((x) => !gone(x));
     if (Array.isArray(p.artVotes)) p.artVotes = p.artVotes.filter((x) => !gone(x));
     if (Array.isArray(p.backers)) p.backers = p.backers.filter((x) => !gone(x));
+    if (p.shares) delete p.shares[uid];
   }
   for (const c of Object.values(db.clubs)) c.members = (c.members || []).filter((x) => !gone(x));
   for (const k of Object.keys(db.starFollows)) db.starFollows[k] = db.starFollows[k].filter((x) => !gone(x));
@@ -1791,10 +1894,25 @@ fanRouter.post('/me/delete', route(async (req) => {
   for (const v of Object.values(db.cityVotes || {})) delete v[uid];
   db.notifications = db.notifications.filter((n) => n.userId !== uid && n.actorId !== uid);
   for (const r of db.redeems || []) if (r.uid === uid && r.status === 'pending') { r.status = 'rejected'; r.doneAt = now(); r.note = 'Account deleted'; }
-  delete db.wallets?.[uid]; delete db.blocks?.[uid]; delete db.bestRank?.[uid];
+  delete db.wallets?.[uid]; delete db.blocks?.[uid]; 
+  for (const [id, s] of Object.entries(db.squads || {})) {
+    s.members = without(s.members);
+    if (!s.members.length) delete db.squads[id]; else if (s.owner === uid) s.owner = s.members[0];
+  }
+  // Anything stored per fan, directly (x[uid]) or inside each star / week / battle (x[key][uid]).
+  for (const m of [db.albums, db.stickers, db.predStreak, db.dmRead, db.digestSent, db.weeklySent]) if (m) delete m[uid];
+  for (const m of [db.colleges, db.quiz, db.prevPts]) for (const v of Object.values(m || {})) delete v?.[uid];
+  for (const m of [db.battles, db.predictions, db.partyPolls]) for (const v of Object.values(m || {})) delete v?.votes?.[uid];
+  for (const p of Object.values(db.partyPolls || {})) if (p?.by === uid) p.by = null;
+  for (const week of Object.values(db.weekly || {})) for (const club of Object.values(week)) delete club.fans?.[uid];
+  for (const m of [db.mods, db.blocks]) for (const k of Object.keys(m || {})) m[k] = without(m[k]);
+  for (const m of [db.resets, db.verifies]) for (const [k, r] of Object.entries(m || {})) if (r.userId === uid) delete m[k];
+  for (const reads of Object.values(db.dmRead || {})) for (const k of Object.keys(reads)) if (k.split(':').includes(uid)) delete reads[k];
+  for (const m of [db.bestRank, db.curRank, db.starOnce]) for (const k of Object.keys(m || {})) if (k.split(/[|:]/).includes(uid)) delete m[k];
+  db.creatorApps = (db.creatorApps || []).filter((a) => a.uid !== uid);
+  db.reports = (db.reports || []).filter((r) => r.by !== uid && r.author !== uid && r.target !== uid);
   for (const x of Object.values(db.users)) if (x.invitedBy === uid) x.invitedBy = null;
   delete db.users[uid];
-  scoreMemo?.clear?.();
   save();
   return { ok: true };
 }));

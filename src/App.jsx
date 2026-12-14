@@ -1,6 +1,11 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import Home from './pages/Home.jsx';
+import Discover from './pages/Discover.jsx';
+import Messages, { MessageThread } from './pages/Messages.jsx';
+import { NewPost, PostPage } from './pages/PostPages.jsx';
+import Profile from './pages/Profile.jsx';
+import { BottomNavHome } from './components/ui.jsx';
 
 /* Pages load in separate files. React.lazy alone shows a blank screen (at least ~300 ms in React 19)
    the first time each page opens, even when its file is already downloaded. page() remembers the
@@ -22,14 +27,8 @@ function page(load) {
 }
 const DeleteAccountHelp = page(() => import('./pages/DeleteAccountHelp.jsx'));
 const NotFound = page(() => import('./pages/NotFound.jsx'));
-const Discover = page(() => import('./pages/Discover.jsx'));
 const ClubDetail = page(() => import('./pages/Clubs.jsx').then((m) => ({ default: m.ClubDetail })));
 const ChatRoom = page(() => import('./pages/Chat.jsx').then((m) => ({ default: m.ChatRoom })));
-const Messages = page(() => import('./pages/Messages.jsx'));
-const MessageThread = page(() => import('./pages/Messages.jsx').then((m) => ({ default: m.MessageThread })));
-const NewPost = page(() => import('./pages/PostPages.jsx').then((m) => ({ default: m.NewPost })));
-const PostPage = page(() => import('./pages/PostPages.jsx').then((m) => ({ default: m.PostPage })));
-const Profile = page(() => import('./pages/Profile.jsx'));
 const TrendingAll = page(() => import('./pages/TrendingAll.jsx'));
 import StarClub from './pages/StarClub.jsx';
 const FanProfile = page(() => import('./pages/FanProfile.jsx'));
@@ -48,13 +47,24 @@ import { StoryProvider } from './components/StoryViewer.jsx';
 import ErrorBoundary from './components/ErrorBoundary.jsx';
 import PullToRefresh from './components/PullToRefresh.jsx';
 
+function LoadingPage() {
+  return (
+    <div className="page">
+      <div className="startup-logo" role="status" aria-label="Loading StarLoop">
+        <img src="/logo.png" alt="StarLoop" width="1000" height="263" />
+      </div>
+      <BottomNavHome />
+    </div>
+  );
+}
+
 export default function App() {
   const { pathname } = useLocation();
   useEffect(() => { document.querySelector('.app')?.scrollTo?.(0, 0); window.scrollTo(0, 0); }, [pathname]);
   // Once the first page is up, quietly download the other main pages so tapping them never waits.
   useEffect(() => {
     const go = () => PAGES.reduce((p, P) => p.then(P.preload), Promise.resolve());
-    if (navigator.connection?.saveData) return;
+    if (document.documentElement.classList.contains('is-app') || navigator.connection?.saveData) return;
     const id = window.requestIdleCallback ? requestIdleCallback(go, { timeout: 4000 }) : setTimeout(go, 2500);
     return () => (window.cancelIdleCallback ? cancelIdleCallback(id) : clearTimeout(id));
   }, []);
@@ -63,7 +73,7 @@ export default function App() {
       <div className="stage">
         <div className="app">
           <ErrorBoundary key={pathname}>
-          <Suspense fallback={<div className="page" />}>
+          <Suspense fallback={<LoadingPage />}>
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/discover" element={<Navigate to="/clubs" replace />} />

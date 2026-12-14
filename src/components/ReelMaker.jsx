@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Clapperboard, Download, ImagePlus, Share2, X } from 'lucide-react';
 import { authHeaders, fanPost } from '../fan.js';
+import { downloadBlob } from '../share.js';
 import { useT } from '../i18n.js';
 
 /* Fan reel maker: up to 6 photos + a caption → a 10-second vertical video (1080×1920) with slow zooms,
@@ -111,7 +112,7 @@ export default function ReelMaker({ star, onClose }) {
     if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], text: `${caption} #${star.name.replace(/\s+/g, '')} via StarLoop` }); shared(); return; } catch { return; } }
     save();
   };
-  const save = () => { const a = document.createElement('a'); a.href = video.url; a.download = filename(); a.click(); shared(); };
+  const save = () => { downloadBlob(video.blob, filename()); shared(); };
 
   // Rendered on <body> so it sits above the bottom nav bar (inside the page it would be covered).
   return createPortal(

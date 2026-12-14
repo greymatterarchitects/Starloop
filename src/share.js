@@ -177,6 +177,7 @@ export async function shareOut({ blob, text, url, filename = 'starloop.png' }) {
 }
 
 export function downloadBlob(blob, filename = 'starloop.png') {
+  if (globalThis.saveToPhone) return globalThis.saveToPhone(blob, filename).catch((e) => alert(e.message || 'Could not save. Please try again')); // Android app
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = filename;

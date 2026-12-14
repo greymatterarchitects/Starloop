@@ -9,7 +9,7 @@ import { cached, within } from './util.js';
 import { socialFollowers } from './facts.js';
 import { core, ensureFresh, fanBase, fanRouter, readImage, UPLOADS, whoIs } from './fans.js';
 import { online, publish, recent, stream } from './bus.js';
-import { redis, storageEnvNames, storageKind } from './storage.js';
+import { redis, storageEnvNames, storageKind, turso } from './storage.js';
 import { tmdbEnabled } from './portraits.js';
 import { bestPortrait } from './commons.js';
 import { OUTLETS, outletItems } from './outlets.js';
@@ -26,11 +26,13 @@ app.use((req, res, next) => {
   next();
 });
 // The Android app runs the same web code from https://localhost (Capacitor) and calls this API across origins.
-const APP_ORIGINS = new Set(['https://localhost', 'capacitor://localhost', 'http://localhost']);
+// Every API / upload response allows any origin ("*"), never a per-origin value: Vercel's CDN caches
+// public responses and may hand a copy made for the website (no Origin header) to the app, and a copy
+// without this header is blocked in the app ("Failed to fetch" — e.g. Tollywood never loading).
+// Safe because the API uses no cookies: private data needs the Authorization token, which other sites can't read.
 app.use((req, res, next) => {
-  const o = req.get('origin');
-  if (o && APP_ORIGINS.has(o)) {
-    res.set({ 'Access-Control-Allow-Origin': o, Vary: 'Origin', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Last-Event-ID', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' });
+  if (/^\/(api|uploads)\//.test(req.path)) {
+    res.set({ 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, Last-Event-ID', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '86400' });
     if (req.method === 'OPTIONS') return res.sendStatus(204);
   }
   next();
@@ -74,6 +76,11 @@ const starsFor = (industry, scope) => (validIndustry(industry) ? industryStars(i
 // Health: which fan-data storage is active and whether it responds (no data returned).
 app.get('/api/health', async (req, res) => {
   const out = { ok: true, portraits: tmdbEnabled ? 'tmdb' : 'wikipedia', storage: storageKind, platform: process.env.VERCEL ? 'vercel' : 'local', storageSettingsFound: storageEnvNames };
+  if (turso) {
+    const started = Date.now();
+    try { await turso.ping(); out.turso = { reachable: true, ms: Date.now() - started }; }
+    catch { out.ok = false; out.turso = { reachable: false }; }
+  }
   if (redis) {
     const t = Date.now();
     try { await redis.get('starloop:ver'); out.redis = { reachable: true, ms: Date.now() - t }; }
@@ -269,7 +276,6 @@ const roomId = (x) => String(x).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0
 const ROOMS = ['all', ...INDUSTRY_IDS];
 // Messages still showing: deleted ones are hidden (a 'delete' event marks them).
 const liveMsgs = (items) => { const gone = new Set(items.filter((x) => x.event === 'delete').map((x) => x.data?.id)); return items.filter((x) => x.event === 'message' && !gone.has(x.data?.id)); };
-const BAD = /\b(f+u+c+k+\w*|bitch\w*|bastard|madarchod|behenchod|bhenchod|chutiya|randi|gandu)\b/gi;
 
 app.get('/api/chat/rooms', async (req, res) =>
   res.json(await Promise.all(ROOMS.map(async (id) => {
@@ -299,7 +305,7 @@ app.post('/api/chat/:room', async (req, res) => {
     if (!me) return res.status(401).json({ error: 'Sign in to chat' });
     const id = roomId(req.params.room);
     if (!ROOMS.includes(id)) return res.status(404).json({ error: 'Room not found' });
-    const text = String(req.body?.text || '').trim().slice(0, 500).replace(BAD, (w) => '*'.repeat(w.length));
+    const text = core.tidy(req.body?.text, 500);
     if (!text) return res.status(400).json({ error: 'Message is empty' });
     await core.limit(`chat:${me.id}`, 15, 60, 'Slow down a little');
     const msg = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: me.name, userId: me.id, avatar: me.avatar || null, text, at: new Date().toISOString() };

@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, Forward, Heart, Megaphone, MessageCircle, MoreHorizontal, Newspaper, Palette, Pencil, Send, Sparkles, ThumbsUp, Trash2, X } from 'lucide-react';
 import { timeAgo, useLocal } from '../api.js';
-import { fanPost } from '../fan.js';
+import { fanPost, withBy } from '../fan.js';
 import { Avatar, Verified, TierBadge } from './ui.jsx';
 
 const enc = encodeURIComponent;
@@ -127,7 +127,7 @@ export function FanCard({ post, reason, fan, requireFan, onChange, onDeleted, sh
   const share = (e) => {
     e?.preventDefault();
     requireFan(async () => {
-      if (await shareLink(`${post.user?.name} on ${post.starName}`, `${SITE_ORIGIN}/star/${enc(post.starId)}`, setCopied)) {
+      if (await shareLink(`${post.user?.name} on ${post.starName}`, withBy(`${SITE_ORIGIN}/post/${post.id}`), setCopied)) {
         await fanPost(`/api/fans/posts/${post.id}/share`);
         onChange?.();
       }

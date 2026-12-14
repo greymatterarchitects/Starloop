@@ -16,6 +16,7 @@
     "@capacitor/core": "^9.1.0",
     "@capacitor/splash-screen": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
+    "@libsql/client": "^0.18.0",
     "@upstash/redis": "^1.41.1",
     "@vercel/blob": "^2.9.0",
     "@vercel/functions": "^3.12.0",

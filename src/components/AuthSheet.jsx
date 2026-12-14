@@ -42,6 +42,8 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
   const [phoneOn, setPhoneOn] = useState(false); // mobile sign-in is offered once Firebase is set up
   const [method, setMethod] = useState('email');
   useEffect(() => { phoneConfig().then((c) => { if (c.ready) { setPhoneOn(true); setMethod('phone'); } }); }, []);
+  const [mailOn, setMailOn] = useState(false); // email reset links are offered once the email service is set up
+  useEffect(() => { if (forgot) fetch('/api/fans/auth/reset-available').then((r) => r.json()).then((d) => setMailOn(!!d.available)).catch(() => {}); }, [forgot]);
   const openedAt = useRef(Date.now());
   const first = useRef(null);
   useEffect(() => { first.current?.focus(); }, [mode]);
@@ -102,6 +104,10 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
           <div className="auth__reset">
             <small className="auth__hint">Verify the mobile number on your account, then choose a new password.</small>
             <PhoneSignIn fan={fan} onDone={onDone} reset />
+            {mailOn && <><div className="auth__or"><span>or</span></div><ForgotForm initialEmail={email} /></>}
+            <div className="auth__or"><span>or</span></div>
+            <small className="auth__hint">No mobile number on your account? Continue with Google using the same email, then set a new password in your Profile.</small>
+            <GoogleButton fan={fan} onDone={onDone} />
             <button type="button" className="auth__link" onClick={() => setForgot(false)}>Back to log in</button>
           </div>
         ) : method === 'phone' ? <PhoneSignIn fan={fan} onDone={onDone} /> : <>
@@ -164,7 +170,7 @@ export default function AuthSheet({ fan, onClose, onDone, initialMode = 'signup'
           {busy ? 'Please wait…' : signup ? 'Create account' : 'Log in'}
         </button>
         </>}
-        <p className="auth__fine"><ShieldCheck size={13} /> {signup ? <>By signing up you agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy policy</a>. One account per person.</> : 'Your password is stored securely and never shown to anyone.'}</p>
+        <p className="auth__fine"><ShieldCheck size={13} /> <span>{signup ? <>By signing up you agree to the <a href="/terms" target="_blank">Terms</a> and <a href="/privacy" target="_blank">Privacy policy</a>. One account per person.</> : 'Your password is stored securely and never shown to anyone.'}</span></p>
       </form>
     </div>,
     document.body,

@@ -6,8 +6,9 @@ import { niceAuthError, sendPhoneCode } from '../firebaseAuth.js';
 export { phoneConfig } from '../firebaseAuth.js';
 
 /** Mobile number + SMS code sign-in (works for new and returning fans). Firebase sends and checks the code.
-    With reset: the verified number picks the account and the fan chooses a new password. */
-export default function PhoneSignIn({ fan, onDone, reset = false }) {
+    With reset: the verified number picks the account and the fan chooses a new password.
+    With link: the verified number is added to the account that is signed in. */
+export default function PhoneSignIn({ fan, onDone, reset = false, link = false }) {
   const [step, setStep] = useState('number'); // number | code | name | password
   const [pw, setPw] = useState('');
   const [num, setNum] = useState('');
@@ -27,6 +28,7 @@ export default function PhoneSignIn({ fan, onDone, reset = false }) {
   const run = async (fn) => { setErr(''); setBusy(true); try { await fn(); } catch (x) { setErr(niceAuthError(x)); } finally { setBusy(false); } };
 
   const afterVerify = async () => {
+    if (link) { await fanPost('/api/fans/me/phone', { idToken: idToken.current }); return onDone?.(); }
     if (reset) return setStep('password');
     const r = await fan.phoneLogin(idToken.current);
     if (r.needName) setStep('name'); else onDone?.();
@@ -34,7 +36,7 @@ export default function PhoneSignIn({ fan, onDone, reset = false }) {
 
   const sendCode = () => run(async () => {
     if (!/^\+\d{10,15}$/.test(e164)) throw new Error('Enter a valid mobile number');
-    confirm.current = await sendPhoneCode(e164, box.current, verifier);
+    confirm.current = await sendPhoneCode(e164, box.current, verifier, step === 'code');
     if (confirm.current.auto) { idToken.current = await confirm.current.confirm(); return afterVerify(); }
     setStep('code'); setCode(''); setWait(30);
   });
@@ -54,7 +56,8 @@ export default function PhoneSignIn({ fan, onDone, reset = false }) {
   const finish = () => run(async () => {
     if (name.trim().length < 2) throw new Error('Pick a display name (2+ characters)');
     if (!adult) throw new Error('You must be 18 or older to join');
-    await fan.phoneLogin(idToken.current, name.trim(), true);
+    const r = await fan.phoneLogin(idToken.current, name.trim(), true);
+    if (r.needName) throw new Error('Please choose a different display name');
     onDone?.();
   });
 
@@ -65,7 +68,7 @@ export default function PhoneSignIn({ fan, onDone, reset = false }) {
       {step === 'number' && (
         <label className="auth__field">
           <span>Mobile number</span>
-          <div className="auth__input"><Phone size={16} /><input type="tel" inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="98765 43210" maxLength={18} autoComplete="tel" autoFocus /></div>
+          <div className="auth__input"><Phone size={16} /><input type="tel" inputMode="tel" value={num} onChange={(e) => setNum(e.target.value)} placeholder="98765 43210" maxLength={18} autoComplete="tel" /></div>
           <small className="auth__hint">Indian numbers by default. Start with + for other countries.</small>
         </label>
       )}
@@ -74,7 +77,7 @@ export default function PhoneSignIn({ fan, onDone, reset = false }) {
           <span>Code sent to {e164}</span>
           <div className="auth__input"><KeyRound size={16} /><input inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code" autoComplete="one-time-code" autoFocus /></div>
           <small className="auth__hint">
-            <button type="button" className="auth__link" onClick={() => setStep('number')}>Change number</button>
+            <button type="button" className="auth__link" onClick={() => setStep('number')} disabled={busy}>Change number</button>
             {' · '}
             {wait > 0 ? `Resend in ${wait}s` : <button type="button" className="auth__link" onClick={sendCode} disabled={busy}>Resend code</button>}
           </small>

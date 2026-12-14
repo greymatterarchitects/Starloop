@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "268700558955",
+    "project_id": "starloop-test",
+    "storage_bucket": "starloop-test.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:268700558955:android:2e40cd4a8f72c2414a332e",
+        "android_client_info": {
+          "package_name": "com.neoverselabs.starloop.staging"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "268700558955-jsk20eplq3vuc3gl8e9f3rp2luhgp1mq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.neoverselabs.starloop.staging",
+            "certificate_hash": "d1e9f0b7430408c50ea35033d10f440c9b471eeb"
+          }
+        },
+        {
+          "client_id": "268700558955-nartr5s03ib7hoj3q75bheefn4lffdjn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCNnP2nzSP7lEGLbt5zFugTVpDx8Gp7TRI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "268700558955-nartr5s03ib7hoj3q75bheefn4lffdjn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

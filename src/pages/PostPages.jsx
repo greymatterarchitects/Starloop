@@ -76,8 +76,8 @@ export function NewPost() {
     e.preventDefault();
     if (!fan.registered) return setAuth(true);
     if (!star) return setErr('Pick which star’s club to post in');
-    if (!text.trim() && !image) return setErr('Write something or add a photo');
     if (uploading) return setErr('Wait for the video to finish uploading');
+    if (!text.trim() && !image && !video) return setErr('Write something or add a photo');
     if (contest && !image) return setErr(kind === 'art' ? 'Fan art needs an image' : 'Add your image first');
     if (kind === 'campaign' && !title.trim()) return setErr('Give your campaign a title');
     if (kind === 'campaign' && !(Number(goal) >= 2)) return setErr('Set a goal of at least 2 fans');

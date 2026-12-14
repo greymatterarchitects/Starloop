@@ -22,27 +22,36 @@ export function writeCache(key, data) {
 export function useApi(path, refreshMs = 5 * 60_000) {
   const [state, setState] = useState(() => {
     const cached = path ? readCache(path) : null;
-    return { data: cached, loading: !!path, error: null, stale: !!cached };
+    return { path, data: cached, loading: !!path, error: null, stale: !!cached };
   });
   useEffect(() => {
     if (!path) return;
-    let alive = true;
-    const load = () =>
-      fetch(path)
+    let alive = true, retry = null, fails = 0;
+    const load = () => {
+      clearTimeout(retry);
+      return fetch(path)
         .then(async (r) => {
           const j = await r.json();
           if (!r.ok) throw new Error(j.error || r.statusText);
           return j;
         })
-        .then((data) => { writeCache(path, data); if (alive) setState({ data, loading: false, error: null, stale: false }); })
-        .catch((e) => alive && setState((s) => ({ ...s, loading: false, error: s.data ? null : e.message })));
+        .then((data) => { fails = 0; writeCache(path, data); if (alive) setState({ path, data, loading: false, error: null, stale: false }); })
+        .catch((e) => {
+          if (!alive) return;
+          setState((s) => ({ ...s, loading: false, error: s.data ? null : e.message }));
+          retry = setTimeout(load, Math.min(60_000, 5000 * 2 ** fails++)); // 5 s, 10 s, 20 s ... up to a minute
+        });
+    };
     const cached = readCache(path);
-    setState({ data: cached, loading: true, error: null, stale: !!cached });
+    setState({ path, data: cached, loading: true, error: null, stale: !!cached });
     load();
     const t = setInterval(load, refreshMs);
-    return () => { alive = false; clearInterval(t); };
+    window.addEventListener('online', load); // back online: refresh straight away
+    return () => { alive = false; clearInterval(t); clearTimeout(retry); window.removeEventListener('online', load); };
   }, [path, refreshMs]);
-  return state;
+  if (state.path === path) return state;
+  const cached = path ? readCache(path) : null;
+  return { path, data: cached, loading: !!path, error: null, stale: !!cached };
 }
 
 export function timeAgo(iso) {

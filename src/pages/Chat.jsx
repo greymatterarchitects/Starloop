@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronLeft, MessageSquareMore, Send, Trash2 } from 'lucide-react';
 import { timeAgo, useApi } from '../api.js';
-import { fanPost, useFan } from '../fan.js';
+import { fanGet, fanPost, useFan } from '../fan.js';
 import ReportButton from '../components/ReportButton.jsx';
 import AuthSheet from '../components/AuthSheet.jsx';
 import { Avatar, BottomNavDiscover, Logo, ProfileAvatar, Skel } from '../components/ui.jsx';
@@ -42,7 +42,9 @@ export function ChatRoom() {
   const [err, setErr] = useState('');
   const [auth, setAuth] = useState(false);
   const [live, setLive] = useState(false);
+  const [blocks, setBlocks] = useState([]); // fans I blocked: their messages are hidden for me
   const end = useRef();
+  useEffect(() => { setBlocks([]); if (myId) fanGet('/api/fans/blocks').then((d) => setBlocks(d.ids || [])).catch(() => {}); }, [myId]);
 
   useEffect(() => {
     const es = new EventSource(`/api/chat/${room}/stream`);
@@ -75,10 +77,10 @@ export function ChatRoom() {
       <p className="disc-sub"><span className={`live-dot ${live ? 'on' : ''}`} /> {live ? 'Live' : 'Connecting…'}</p>
       <div className="msgs">
         {msgs.length === 0 && <p className="empty">No messages yet. Say hi 👋</p>}
-        {msgs.map((m) => (
+        {msgs.filter((m) => !blocks.includes(m.userId)).map((m) => (
           <div key={m.id} className={`msg ${m.userId && m.userId === myId ? 'msg--me' : ''}`}>
             {m.userId ? <Link to={`/fan/${m.userId}`}><Avatar name={m.name} src={m.avatar} size={30} /></Link> : <Avatar name={m.name} size={30} />}
-            <div><small>{m.name} · {timeAgo(m.at)}{m.userId && m.userId === myId && <button type="button" className="msg__del" onClick={() => remove(m.id)} aria-label="Delete message"><Trash2 size={12} /></button>}{myId && m.userId && m.userId !== myId && <ReportButton kind="chat" target={`${room}|${m.id}`} text={m.text} blockId={m.userId} label="" className="msg__del" />}</small><p>{m.text}</p></div>
+            <div><small>{m.name} · {timeAgo(m.at)}{m.userId && m.userId === myId && <button type="button" className="msg__del" onClick={() => remove(m.id)} aria-label="Delete message"><Trash2 size={12} /></button>}{myId && m.userId && m.userId !== myId && <ReportButton kind="chat" target={`${room}|${m.id}`} text={m.text} blockId={m.userId} label="" className="msg__del" onBlocked={(on) => setBlocks((b) => (on ? [...b, m.userId] : b.filter((x) => x !== m.userId)))} />}</small><p>{m.text}</p></div>
           </div>
         ))}
         <div ref={end} />

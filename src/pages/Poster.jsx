@@ -47,7 +47,7 @@ export default function Poster() {
       {kind !== 'invite' && <input className="sheet__input poster__place" value={place} onChange={(e) => setPlace(e.target.value)} placeholder={kind === 'college' ? t('College name') : t('Theatre name (optional)')} maxLength={40} />}
       <div className="poster__preview">{src ? <img src={src} alt="Poster preview" /> : <span className="card-sheet__spin" />}</div>
       <div className="poster__actions">
-        <button type="button" className="club-btn" disabled={!blob} onClick={print}><Printer size={14} /> {t('Print')}</button>
+        {!globalThis.saveToPhone && <button type="button" className="club-btn" disabled={!blob} onClick={print}><Printer size={14} /> {t('Print')}</button>}
         <button type="button" className="club-btn club-btn--primary" disabled={!blob} onClick={() => downloadBlob(blob, `starloop-poster-${kind}.png`)}><Download size={14} /> {t('Download')}</button>
       </div>
       <BottomNavHome />

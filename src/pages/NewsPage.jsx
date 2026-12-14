@@ -44,7 +44,7 @@ export default function NewsPage() {
       <button className="back" onClick={() => nav(-1)}><ChevronLeft size={22} /> Back</button>
       {(star?.image || item.image) && (
         <div className="news-page__photo">
-          <img src={sized(star?.image || item.image, 420)} alt={star ? star.name : ''} referrerPolicy="no-referrer" />
+          <img src={sized(star?.image || item.image, 420)} alt={star ? star.name : ''} referrerPolicy="no-referrer" onError={(e) => { const full = star?.image || item.image; if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = full; } }} />
         </div>
       )}
       <div className="news-page__head">

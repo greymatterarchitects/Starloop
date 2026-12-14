@@ -125,8 +125,8 @@ function Spotlight({ stars, onExplore }) {
   const s = stars[i];
   return (
     <div className="spot-wrap">
-      {prev && <img className="spot-peek spot-peek--l" src={sized(prev.image, 120)} alt="" referrerPolicy="no-referrer" />}
-      {next && <img className="spot-peek spot-peek--r" src={sized(next.image, 120)} alt="" referrerPolicy="no-referrer" />}
+      {prev && <img className="spot-peek spot-peek--l" src={sized(prev.image, 120)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} onLoad={(e) => { e.currentTarget.style.visibility = ''; }} />}
+      {next && <img className="spot-peek spot-peek--r" src={sized(next.image, 120)} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} onLoad={(e) => { e.currentTarget.style.visibility = ''; }} />}
       <section className="spot">
         {stars.map((st, k) => (
           <img key={st.id} className={`spot__img ${k === i ? 'is-on' : ''}`} src={sized(st.image, 420)} fetchPriority={k === 0 ? 'high' : 'low'} decoding="async" onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = st.image; } }} alt={st.name} referrerPolicy="no-referrer" />

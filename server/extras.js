@@ -169,8 +169,8 @@ function remind(uid) {
   if (top && db.weeklySent[uid] !== weekKey()) {
     db.weeklySent[uid] = weekKey();
     notify(uid, 'weekly', `Last week in ${top.starName}’s club: see the top fans, war result and contest winners.`, `/star/${encodeURIComponent(top.starId)}?zone=week`);
+    save();
   }
-  save();
 }
 
 fanRouter.get('/me/status', route((req) => { const uid = authed(req); remind(uid); return statusOf(uid); }));
@@ -298,7 +298,7 @@ fanRouter.get('/club/:starId/zone', route((req) => {
   const album = db.albums?.[uid]?.[star] || { n: 0, last: null };
   const lastWeek = weekKey(-1);
   const lw = db.weekly?.[lastWeek]?.[star];
-  const contest = (k, off = 0) => weeklyArt(star, off, k).slice(0, 3).map((p) => core.postView(p, uid));
+  const contest = (k, off = 0) => weeklyArt(star, off, k).filter((p) => !(uid && db.blocks?.[uid]?.includes(p.userId))).slice(0, 3).map((p) => core.postView(p, uid));
   return {
     roles: rolesIn(star),
     me: i >= 0 ? { rank: i + 1, of: board.length, points: board[i].points, pct: Math.max(1, Math.ceil(((i + 1) / board.length) * 100)), week: Math.round(db.weekly?.[weekKey()]?.[star]?.fans?.[uid] || 0) } : null,
@@ -320,7 +320,7 @@ fanRouter.get('/club/:starId/zone', route((req) => {
 
 fanRouter.post('/club/:starId/college', route((req) => {
   const uid = authed(req), star = starKey(req.params.starId), db = D();
-  const name = clean(String(req.body?.college || '').replace(/\s+/g, ' '), 60);
+  const name = core.tidy(String(req.body?.college || '').replace(/\s+/g, ' '), 60);
   need(name.length >= 3 && /^[\p{L}\p{N} .,&'()-]+$/u.test(name), 'Enter your college name');
   const list = ((db.colleges ||= {})[star] ||= {});
   const prev = list[uid];
@@ -343,7 +343,7 @@ fanRouter.post('/club/:starId/album', route((req) => {
 /* ----- squads ----- */
 fanRouter.post('/club/:starId/squads', route((req) => {
   const uid = authed(req), star = starKey(req.params.starId), db = D();
-  const name = clean(req.body?.name, 24);
+  const name = core.tidy(req.body?.name, 24);
   need(!core.nameProblem(name), 'Please pick a different squad name');
   need(name.length >= 3, 'Give your squad a name (3+ characters)');
   need(!squadsIn(star).some((s) => s.members.includes(uid)), 'You are already in a squad in this club');
@@ -404,7 +404,7 @@ fanRouter.post('/club/:starId/release/:qid/photo', route((req) => {
 
 /* ----- films (public pages with ratings & reviews) ----- */
 // Films nobody has checked in to yet: basic facts from Wikidata, so the page never dead-ends.
-const wdFilm = (qid) => cached(`wdfilm:${qid}`, 7 * 86400, async () => {
+const wdFilm = (qid) => cached(`wdfilm:${qid}`, 7 * 86400_000, async () => {
   const r = await fetch(`https://www.wikidata.org/wiki/Special:EntityData/${qid}.json`, { headers: { 'User-Agent': 'StarLoop/1.0 (fan app)' }, signal: AbortSignal.timeout(6000) });
   if (!r.ok) return null;
   const e = (await r.json()).entities?.[qid];

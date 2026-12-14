@@ -18,7 +18,8 @@ export default function Profile() {
   const [me, setMe] = useLocal('starloop:me', { name: '', favorite: null });
   const [acct, setAcct] = useState(null);
   const [sent, setSent] = useState('');
-  useEffect(() => { if (fan.registered) fanGet('/api/fans/me').then(setAcct).catch(() => {}); }, [fan.registered]);
+  const loadAcct = () => fanGet('/api/fans/me').then(setAcct).catch(() => {});
+  useEffect(() => { setAcct(null); setSent(''); if (fan.registered) loadAcct(); }, [fan.id]);
   const resend = () => fanPost('/api/fans/auth/verify/resend').then(() => setSent('Sent! Check your inbox and spam folder.')).catch((e) => setSent(e.message));
   const [auth, setAuth] = useState(false);
   const { t, lang } = useT();
@@ -62,7 +63,7 @@ export default function Profile() {
       <InviteCard fan={fan} />
       <CreatorCard fan={fan} />
       <InstallPrompt compact />
-      <AccountSecurity fan={fan} acct={acct} />
+      <AccountSecurity fan={fan} acct={acct} onChange={loadAcct} />
       {fan.registered && <DeleteAccount acct={acct} />}
       <p className="legal__links" style={{ textAlign: 'center' }}><Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link></p>
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}

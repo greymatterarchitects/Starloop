@@ -37,7 +37,7 @@ export default function TrendTiles({ stars }) {
           const f = fans[s.id];
           return (
             <Link key={s.id} to={`/star/${enc(s.id)}`} className="ttile">
-              <img src={sized(photos[s.id]?.url || s.portrait || s.image, 125)} onError={(e) => { if (e.currentTarget.dataset.fb !== '1') { e.currentTarget.dataset.fb = '1'; e.currentTarget.src = photos[s.id]?.url || s.portrait || s.image; } }} alt={s.name} title={photos[s.id] ? `Photo: ${photos[s.id].credit}${photos[s.id].license ? ` · ${photos[s.id].license}` : ''} · Wikimedia Commons` : undefined} loading={i < 3 ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />
+              <img src={sized(photos[s.id]?.url || s.portrait || s.image, 125)} key={photos[s.id]?.url || s.portrait || s.image} onError={(e) => { const i = e.currentTarget, n = Number(i.dataset.fb || 0), next = [photos[s.id]?.url || s.portrait || s.image, sized(s.image, 125), s.image][n]; if (next) { i.dataset.fb = n + 1; i.src = next; } }} alt={s.name} title={photos[s.id] ? `Photo: ${photos[s.id].credit}${photos[s.id].license ? ` · ${photos[s.id].license}` : ''} · Wikimedia Commons` : undefined} loading={i < 3 ? 'eager' : 'lazy'} referrerPolicy="no-referrer" />
               <span className="ttile__shade" />
               <em className="ttile__tag">#{i + 1}</em>
               <b className="ttile__name">{s.name}</b>

@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "812092585492-l4r9nmp3bdqilqrthgsi57pr9srefk1e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.neoverselabs.starloop",
+            "certificate_hash": "d1e9f0b7430408c50ea35033d10f440c9b471eeb"
+          }
+        },
+        {
           "client_id": "812092585492-gla9e8k1a8e6fvbg883ecmqnb87qc1tc.apps.googleusercontent.com",
           "client_type": 3
         }

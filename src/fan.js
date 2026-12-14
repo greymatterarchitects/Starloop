@@ -12,26 +12,35 @@ function setSession(s) {
   else localStorage.removeItem(KEY);
   listeners.forEach((l) => l(s));
 }
-// Invite links land on /?ref=<fan id>; keep the code until this visitor signs up.
-{
-  const ref = new URLSearchParams(location.search).get('ref');
+/** Reads the invite and sharer codes from a link: the page's own address, or one opened into the Android app. */
+export function noteLink(search) {
+  const params = new URLSearchParams(search);
+  // Invite links land on /?ref=<fan id>; keep the code until this visitor signs up.
+  const ref = params.get('ref');
   if (ref && /^[a-f0-9]{16}$/.test(ref) && !session) localStorage.setItem('starloop:ref', ref);
-}
-// Shared links carry ?sb=<fan id>; the sharer earns Stars when a friend actually opens one.
-{
-  const by = new URLSearchParams(location.search).get('sb');
+  // Shared links carry ?sb=<fan id>; the sharer earns Stars when a friend actually opens one.
+  const by = params.get('sb');
   if (by && /^[a-f0-9]{16}$/.test(by) && !sessionStorage.getItem('starloop:visit:' + by)) {
     sessionStorage.setItem('starloop:visit:' + by, '1');
     fetch('/api/fans/stars/visit', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}) }, body: JSON.stringify({ by }) }).catch(() => {});
   }
 }
+noteLink(location.search);
 /** Add the signed-in fan's id to a link they share, so they earn Stars when friends open it. */
 export function withBy(url) {
   const id = session?.user?.id;
   if (!id) return url;
   try { const u = new URL(url, SITE_ORIGIN); u.searchParams.set('sb', id); return u.toString(); } catch { return url; }
 }
-if (session?.token) fetch('/api/fans/me', { headers: { Authorization: `Bearer ${session.token}` } }).then((r) => { if (r.status === 401) setSession(null); }).catch(() => {});
+function invalidateSession(token) {
+  if (token && session?.token === token) setSession(null);
+}
+const initialToken = session?.token;
+if (initialToken) {
+  fetch('/api/fans/me', { headers: { Authorization: `Bearer ${initialToken}` } })
+    .then((r) => { if (r.status === 401) invalidateSession(initialToken); })
+    .catch(() => {});
+}
 window.addEventListener('storage', (e) => { if (e.key === KEY) { session = read(); listeners.forEach((l) => l(session)); } });
 
 export function authHeaders() {
@@ -39,9 +48,10 @@ export function authHeaders() {
 }
 
 export async function fanPost(url, body) {
+  const token = session?.token;
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(body || {}) });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && session) setSession(null);
+  if (r.status === 401 && j.error === 'Please sign in first') invalidateSession(token);
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status });
   return j;
 }
@@ -61,11 +71,13 @@ function keepFan(url, data) {
 }
 
 export async function fanGet(url) {
+  const token = session?.token;
+  const cacheKey = peekKey(url);
   const r = await fetch(url, { headers: authHeaders() });
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401 && session) setSession(null); // account or sign-in no longer exists
+  if (r.status === 401 && j.error === 'Please sign in first') invalidateSession(token);
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status });
-  keepFan(url, j);
+  if (peekKey(url) === cacheKey) keepFan(url, j);
   return j;
 }
 
