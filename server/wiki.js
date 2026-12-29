@@ -8,7 +8,8 @@ import { tmdbPortrait } from './portraits.js';
 
 const H = 3600_000;
 const wikiLimit = limiter(6);
-const pvLimit = limiter(20); // pageviews come from a different Wikimedia service (REST API), so they get their own queue
+const LOCAL = !process.env.VERCEL;
+const pvLimit = limiter(LOCAL ? 4 : 20); // pageviews come from a different Wikimedia service (REST API), so they get their own queue
 
 const ROLE_WORDS = [
   ['actress', 'Actress'], ['actor', 'Actor'], ['producer', 'Producer'], ['director', 'Director'],
@@ -87,14 +88,30 @@ export async function yearlyViews(title) {
   }, { local: true });
 }
 
-export async function pageviews(project, title) {
+// Wikipedia limits how many requests one computer may make. When it says "wait N seconds", a long-running
+// local server pauses every lookup for that long and then carries on, instead of giving up on those stars.
+let pausedUntil = 0;
+async function viewsJson(url) {
+  if (!LOCAL) return getJson(url);
+  for (let attempt = 0; ; attempt++) {
+    while (Date.now() < pausedUntil) await new Promise((r) => setTimeout(r, pausedUntil - Date.now() + Math.random() * 500));
+    const r = await fetch(url, { headers: { Accept: 'application/json', 'User-Agent': 'StarLoop/1.0 (local development app)' }, signal: AbortSignal.timeout(25_000) });
+    if (r.ok) return r.json();
+    if ((r.status !== 429 && r.status !== 503) || attempt >= 20) throw new Error(`HTTP ${r.status} for ${url}`);
+    const wait = Math.min(90, Number(r.headers.get('retry-after')) || 5) * 1000;
+    pausedUntil = Math.max(pausedUntil, Date.now() + wait);
+  }
+}
+
+/** rank: place in the industry's list, so the biggest stars are looked up first. */
+export async function pageviews(project, title, rank = 0) {
   return cached(`pv:${project}:${title}`, 3 * H, async () => {
     const end = new Date(Date.now() - 86400_000);
     const start = new Date(end.getTime() - 13 * 86400_000);
     const art = encodeURIComponent(title.replace(/ /g, '_'));
     const url = `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/${project}/all-access/user/${art}/daily/${ymd(start)}00/${ymd(end)}00`;
     try {
-      const j = await pvLimit(() => getJson(url));
+      const j = await pvLimit(() => viewsJson(url), rank);
       return (j.items || []).map((i) => ({ day: i.timestamp.slice(0, 8), views: i.views }));
     } catch (e) {
       if (/HTTP 404/.test(e.message)) return []; // page has no views recorded: genuinely zero
@@ -222,7 +239,7 @@ export async function industryStars(id, scope = 'global') {
     }
     need.sort((a, b) => (a.viewsAt || 0) - (b.viewsAt || 0));
     const until = Date.now() + BUILD_BUDGET_MS;
-    const lookups = need.map((r) => pageviews(r.source, r._page).catch(() => null));
+    const lookups = need.map((r, i) => pageviews(r.source, r._page, i).catch(() => null));
     await Promise.all(need.map(async (r, i) => {
       const series = await byDeadline(lookups[i], until);
       if (series) Object.assign(r, scoreFrom(series, r._ceiling), { viewsAt: Date.now() });

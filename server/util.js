@@ -1,5 +1,9 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import zlib from 'node:zlib';
 import { waitUntil } from '@vercel/functions';
+import { DATA_DIR } from './paths.js';
 import { redis } from './storage.js';
 const UA = 'StarLoop/1.0 (local development app)';
 
@@ -39,6 +43,27 @@ const rkey = (k) => `starloop:c:${k}`;
 const pack = (hit) => ({ t: hit.t, z: zlib.gzipSync(JSON.stringify(hit.v)).toString('base64') });
 const unpack = (r) => (r && typeof r === 'object' && 't' in r ? ('z' in r ? { t: r.t, v: JSON.parse(zlib.gunzipSync(Buffer.from(r.z, 'base64'))) } : r) : null);
 
+// On a developer's computer (no Redis) the same copies are kept as files, so a restart does not lose them
+// and fetch everything from Wikipedia again.
+const DISK = !redis && !process.env.VERCEL ? path.join(DATA_DIR, 'cache', 'lists') : null;
+const diskFile = (key) => path.join(DISK, `${crypto.createHash('sha1').update(key).digest('hex')}.json`);
+async function readDisk(key) {
+  try { return unpack(JSON.parse(await fs.promises.readFile(diskFile(key), 'utf8'))); } catch { return null; }
+}
+const saving = new Map(); // one save at a time per file: Windows refuses two at once
+function writeDisk(key, hit) {
+  const p = (saving.get(key) || Promise.resolve()).then(async () => {
+    const tmp = `${diskFile(key)}.tmp`;
+    try {
+      await fs.promises.mkdir(DISK, { recursive: true });
+      await fs.promises.writeFile(tmp, JSON.stringify(pack(hit)));
+      await fs.promises.rename(tmp, diskFile(key));
+    } catch (e) { console.warn('cache file not saved', key.slice(0, 60), e.message); }
+  });
+  saving.set(key, p);
+  p.then(() => { if (saving.get(key) === p) saving.delete(key); });
+}
+
 function refresh(key, ttlMs, fn, fallback, opts = {}) {
   if (inflight.has(key)) return inflight.get(key);
   const p = (async () => {
@@ -49,6 +74,7 @@ function refresh(key, ttlMs, fn, fallback, opts = {}) {
       store.set(key, hit);
       // waitUntil: a Vercel function would otherwise stop before this save finishes.
       if (redis && !opts.local) waitUntil(redis.set(rkey(key), pack(hit), { px: Math.max(ttlMs * STALE, KEEP_MS) }).catch((e) => console.warn('cache save failed', key.slice(0, 60), e.message)));
+      if (DISK && !opts.local) writeDisk(key, hit);
       return v;
     } catch (e) {
       if (fallback) return fallback.v;
@@ -72,6 +98,10 @@ export async function cached(key, ttlMs, fn, opts = {}) {
       if (r) { hit = r; store.set(key, hit); }
     } catch { /* Redis down: fall through to a live fetch */ }
   }
+  if (!hit && DISK && !opts.local) {
+    const r = await readDisk(key);
+    if (r && Date.now() - r.t < KEEP_MS) { hit = store.get(key) || r; store.set(key, hit); }
+  }
   if (hit) {
     // waitUntil keeps a Vercel function alive after it has answered, so the refresh actually finishes.
     if (Date.now() - hit.t >= ttlMs) waitUntil(refresh(key, ttlMs, fn, hit, opts).catch(() => {}));
@@ -93,16 +123,19 @@ export async function within(p, ms, fallback) {
   return Promise.race([Promise.resolve(p).catch(() => fallback), new Promise((r) => setTimeout(() => r(fallback), ms))]);
 }
 
+/** Runs at most n jobs at once. A job's optional rank decides who goes first (lowest first, then oldest). */
 export function limiter(n) {
   let active = 0;
   const q = [];
   const next = () => {
     if (active >= n || !q.length) return;
     active++;
-    const { fn, res, rej } = q.shift();
+    let at = 0;
+    for (let i = 1; i < q.length; i++) if (q[i].rank < q[at].rank) at = i;
+    const [{ fn, res, rej }] = q.splice(at, 1);
     fn().then(res, rej).finally(() => { active--; next(); });
   };
-  return (fn) => new Promise((res, rej) => { q.push({ fn, res, rej }); next(); });
+  return (fn, rank = 0) => new Promise((res, rej) => { q.push({ fn, res, rej, rank }); next(); });
 }
 
 export const chunk = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
