@@ -1,7 +1,7 @@
 // StarLoop service worker: makes the app installable and quick to open, and shows the last pages offline.
 // App files (/assets/*, hashed) are cached forever; pages are network-first; API calls are never cached here.
-const CACHE = 'starloop-v2';
-self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/logo.png', '/icon-192.png']).catch(() => {}))); });
+const CACHE = 'starloop-v3';
+self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/logo.png', '/icon-192.png?v=2']).catch(() => {}))); });
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const req = e.request;

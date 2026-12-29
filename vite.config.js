@@ -15,8 +15,10 @@ const headliners = Object.fromEntries(Object.entries(INDUSTRIES).map(([id, indus
   }))];
 }));
 
+const api = `http://localhost:${process.env.API_PORT || 5050}`; // dev.js picks the port
+
 export default defineConfig({
   plugins: [react()],
   define: { __HOME_HEADLINERS__: JSON.stringify(headliners) },
-  server: { port: 5280, proxy: { '/api': { target: 'http://localhost:5050', changeOrigin: true }, '/uploads': { target: 'http://localhost:5050', changeOrigin: true }, '/s/': { target: 'http://localhost:5050' } } },
+  server: { port: 5280, proxy: { '/api': { target: api, changeOrigin: true }, '/uploads': { target: api, changeOrigin: true }, '/s/': { target: api } } },
 });

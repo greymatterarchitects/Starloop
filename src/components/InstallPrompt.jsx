@@ -29,7 +29,7 @@ export default function InstallPrompt({ compact = false }) {
   const dismiss = () => { localStorage.setItem('starloop:install-hide', String(Date.now() + 7 * 864e5)); setHidden(true); };
   return (
     <div className={`install ${compact ? 'install--compact' : ''}`}>
-      <img src="/icon-192.png" alt="" width="40" height="40" />
+      <img src="/icon-192.png?v=2" alt="" width="40" height="40" />
       <div>
         <b>{t('Get the StarLoop app')}</b>
         <small>{help ? <>{t('Tap')} <Share size={12} /> {t('then “Add to Home Screen”')}</> : t('One tap from your home screen. Works offline, no app store.')}</small>

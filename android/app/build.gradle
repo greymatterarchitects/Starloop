@@ -55,6 +55,13 @@ android {
                 starloopLinkHost: "starloop-android-test.vercel.app"
             ]
         }
+        // The live app for the Play Console entry, which was first created with the ".staging" package name.
+        // Needs src/play/google-services.json from the main Firebase project.
+        play {
+            initWith release
+            applicationIdSuffix ".staging"
+            matchingFallbacks = ['release']
+        }
     }
 }
 
