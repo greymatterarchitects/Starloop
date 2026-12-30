@@ -1,3 +1,4 @@
+import { notFree } from './credits.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { INDUSTRIES, INDUSTRY_IDS } from './industries.js';
@@ -210,7 +211,7 @@ export async function industryStars(id, scope = 'global') {
         if (!p || seenPages.has(p.title)) return null;
         seenPages.add(p.title);
         if (discovered) {
-          if (!p.image) return null; // only people with a real photo
+          if (!p.image || notFree(p.image)) return null; // only people with a real photo
           if (!/actor|actress|film|director|singer|filmmaker/i.test(p.description)) return null; // film people only
           if ((await curatedHome()).get(p.title)) return null; // already headlining an industry
         }
@@ -218,7 +219,7 @@ export async function industryStars(id, scope = 'global') {
         return {
           id: title, name, fullName: p.title.replace(/ \(.*\)$/, ''), industry: id, industryLabel: ind.label,
           role: rolesFrom(`${p.description}. ${p.extract}`), description: p.description, bio: p.extract,
-          image: p.image, imageOriginal: p.imageOriginal, wikiUrl: p.wikiUrl, qid: p.qid,
+          image: notFree(p.image) ? null : p.image, imageOriginal: notFree(p.imageOriginal) ? null : p.imageOriginal, wikiUrl: p.wikiUrl, qid: p.qid,
           portrait: (await tmdbPortrait(p.title.replace(/ (.*)$/, ''))) || null,
           newsQuery: newsQuery || name, discovered,
           source: useRegional ? `${ind.lang}.wikipedia` : 'en.wikipedia',

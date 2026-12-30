@@ -7,6 +7,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Check, Forward, Heart, Megaphone, MessageCircle, MoreHorizontal, Newspaper, Palette, Pencil, Send, Sparkles, ThumbsUp, Trash2, X } from 'lucide-react';
 import { timeAgo, useLocal } from '../api.js';
 import { fanPost, withBy } from '../fan.js';
+import { PhotoCredit } from './Credits.jsx';
+import YouTubePlayer from './YouTubePlayer.jsx';
 import { Avatar, Verified, TierBadge } from './ui.jsx';
 
 const enc = encodeURIComponent;
@@ -19,6 +21,7 @@ const enc = encodeURIComponent;
 export default function FeedCard({ item, fan, requireFan, onChange, stars = [] }) {
   // A news item without its star (or a post that was removed) is skipped instead of breaking the page.
   if (!item || (item.type === 'news' ? !item.star || !item.title : !item.post)) return null;
+  if (item.video) return <VideoCard item={item} />;
   return item.type === 'news'
     ? <NewsCard item={item} fan={fan} requireFan={requireFan} onChange={onChange} stars={stars} />
     : <FanCard post={item.post} reason={item.reason} fan={fan} requireFan={requireFan} onChange={onChange} />;
@@ -37,6 +40,25 @@ async function shareLink(title, url, setCopied) {
   } catch { return false; }
 }
 
+/* ---------- official video, played in YouTube's own player ---------- */
+function VideoCard({ item }) {
+  const s = item.star;
+  return (
+    <article className="apost apost--yt">
+      <Reason text={item.reason} />
+      <YouTubePlayer id={item.video.id} title={item.title} />
+      <div className="apost__body">
+        <Link to={`/star/${enc(s.id)}`} aria-label={`Open ${s.name}'s fan club`}><Avatar src={s.image} name={s.name} size={26} /></Link>
+        <div>
+          <b>{item.source} <small>· {timeAgo(item.publishedAt)} · about {s.name}</small></b>
+          <p>{item.title}</p>
+          <a className="photo-credit" href={item.url} target="_blank" rel="noopener noreferrer">Watch on YouTube</a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 /* ---------- live news item ---------- */
 function NewsCard({ item, fan, requireFan, onChange, stars }) {
   const nav = useNavigate();
@@ -47,7 +69,8 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
   const s = item.star;
   // Big picture: the star's own photo (openly licensed via Wikimedia). The publisher's photo only appears
   // as a small thumbnail next to the headline, like a news search result.
-  const img = s.image || item.image;
+  // Each story gets a different photo of the star (item.photo, chosen by the server).
+  const img = item.photo?.url || s.image || item.image;
   const thumb = item.image && item.image !== s.image ? item.image : null;
   const text = item.title.toLowerCase();
   const coStars = stars.filter((x) => x.id !== s.id && [x.name, x.fullName].some((n) => n && n.length > 3 && text.includes(n.toLowerCase()))).slice(0, 3);
@@ -90,7 +113,9 @@ function NewsCard({ item, fan, requireFan, onChange, stars }) {
             <p>{item.title}</p>
             {thumb && <img className="apost__thumb" src={sized(thumb, 120)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
           </div>
+          {item.brief && item.summary && <p className="apost__brief">{item.summary}</p>}
           <span className="apost__tags">{tags.join(' ')}</span>
+          <PhotoCredit credit={item.photo?.credit || (s.image ? s.credit : null)} />
         </div>
       </div>
     </article>

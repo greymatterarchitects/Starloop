@@ -4,14 +4,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CLUBS, INDUSTRIES, INDUSTRY_IDS, industryTag } from './industries.js';
 import { allStars, findStar, industryStars, movies, searchWiki, yearlyViews } from './wiki.js';
-import { news } from './news.js';
+import { clubNews, news, starIn, videosOf } from './news.js';
+import { aiOn } from './brief.js';
+import { videosOn } from './videos.js';
+import { warmWire, wireItems, wireSources } from './wire.js';
 import { cached, within } from './util.js';
 import { socialFollowers } from './facts.js';
 import { core, ensureFresh, fanBase, fanRouter, readImage, UPLOADS, whoIs } from './fans.js';
 import { online, publish, recent, stream } from './bus.js';
 import { redis, storageEnvNames, storageKind, turso } from './storage.js';
 import { tmdbEnabled } from './portraits.js';
-import { bestPortrait } from './commons.js';
+import { bestPortrait, starPhotos, withPhotos } from './commons.js';
+import { allCredits, photoCredit } from './credits.js';
 import { OUTLETS, outletItems } from './outlets.js';
 import { discoveredStars } from './discover.js';
 import { ogRouter } from './og.js';
@@ -51,7 +55,7 @@ app.get('/uploads/:name', async (req, res) => {
 });
 app.use(express.json({ limit: '20kb' }));
 // Public, non-personal data can be served from Vercel's CDN: instant for visitors, fresh within minutes.
-const CDN = { '/api/portraits': 86400, '/api/stars': 600, '/api/news': 600, '/api/clubs': 600, '/api/movies': 3600, '/api/industries': 86400, '/api/search': 3600, '/api/sources': 900, '/api/feed': 600, '/api/fanbase': 120, '/api/chat/rooms': 30 };
+const CDN = { '/api/portraits': 86400, '/api/stars': 600, '/api/news': 600, '/api/clubs': 600, '/api/movies': 3600, '/api/industries': 86400, '/api/search': 3600, '/api/sources': 900, '/api/credits': 86400, '/api/feed': 600, '/api/fanbase': 120, '/api/chat/rooms': 30 };
 app.use((req, res, next) => {
   if (req.method === 'GET') {
     const hit = Object.keys(CDN).find((p) => req.path === p || req.path.startsWith(p + '/'));
@@ -180,12 +184,15 @@ app.get('/api/stars', wrap(async (req, res) => {
 app.get('/api/stars/:id', wrap(async (req) => {
   const s = await findStar(req.params.id);
   if (!s) throw new Error('Unknown star');
-  return s;
+  return { ...s, credit: photoCredit(s.image) };
 }));
+
+// Photographer and licence of every star photo.
+app.get('/api/credits', wrap(async () => allCredits()));
 
 // Where the data comes from, with live counts.
 app.get('/api/sources', wrap(async () => {
-  const [items, disc] = await Promise.all([outletItems(), discoveredStars().catch(() => ({}))]);
+  const [items, disc, wired] = await Promise.all([outletItems(), discoveredStars().catch(() => ({})), wireItems()]);
   const perOutlet = Object.fromEntries(OUTLETS.map(([n]) => [n, 0]));
   items.forEach((i) => { perOutlet[i.source] = (perOutlet[i.source] || 0) + 1; });
   const aggregated = new Set(items.map((i) => i.source));
@@ -195,6 +202,9 @@ app.get('/api/sources', wrap(async () => {
     outlets: perOutlet,
     outletArticles: items.length,
     aggregators: ['Bing News (hundreds of publishers)', 'Google News (hundreds of publishers)'],
+    countrywide: { sources: wireSources(), headlines: wired.length, publishers: new Set(wired.map((n) => n.source)).size, languages: [...new Set(wired.map((n) => n.language))] },
+    videos: videosOn() ? 'YouTube Data API' : 'off (no YOUTUBE_API_KEY)',
+    rewriter: aiOn() ? 'Claude' : 'rules (no ANTHROPIC_API_KEY)',
     structured: ['Wikidata', 'Wikimedia Pageviews', 'Wikimedia Top Articles'],
     publishersSeen: aggregated.size,
   };
@@ -204,7 +214,10 @@ app.get('/api/sources', wrap(async () => {
 app.get('/api/news', wrap(async (req) => {
   const q = String(req.query.q || '').slice(0, 120);
   if (!q) return [];
-  return uniqueNews(await news(q, Math.min(Number(req.query.limit) || 12, 30), [String(req.query.name || '').slice(0, 80), String(req.query.alias || '').slice(0, 80)].filter(Boolean)));
+  const items = uniqueNews(await news(q, Math.min(Number(req.query.limit) || 12, 30), [String(req.query.name || '').slice(0, 80), String(req.query.alias || '').slice(0, 80)].filter(Boolean)));
+  // ?star=Prabhas: give each story a different photo of that star.
+  const star = req.query.star ? await findStar(String(req.query.star).slice(0, 120)).catch(() => null) : null;
+  return star ? [...await videosOf([star.fullName, star.name], 3), ...await withPhotos(items, star)] : items;
 }));
 
 // The same story often arrives twice (same link, or the same headline from two outlets): keep the first.
@@ -225,8 +238,8 @@ app.get('/api/feed', wrap(async (req) => {
   const stars = (await starsFor(req.query.industry, 'global')).slice(0, Number(req.query.stars) || 6);
   const per = await Promise.all(stars.map(async (s) => {
     const items = await news(s.newsQuery, 12, [s.fullName, s.name]);
-    const best = [...items.filter((n) => n.image), ...items.filter((n) => !n.image)].slice(0, 3);
-    return best.map((n) => ({ ...n, star: pickStar(s) }));
+    const clips = await videosOf([s.fullName, s.name], 1);
+    return [...clips, ...await withPhotos(items.slice(0, 3), s)].map((n) => ({ ...n, star: pickStar(s) }));
   }));
   const seen = new Set();
   return per
@@ -235,25 +248,35 @@ app.get('/api/feed', wrap(async (req) => {
     .sort((a, b) => (b.publishedAt || '').localeCompare(a.publishedAt || ''));
 }));
 
-const pickStar = (s) => ({ id: s.id, name: s.name, fullName: s.fullName, image: s.image, industry: s.industry, role: s.role });
+const pickStar = (s) => ({ id: s.id, name: s.name, fullName: s.fullName, image: s.image, credit: photoCredit(s.image), industry: s.industry, role: s.role });
 
-// Hot Now clubs – each club is a live news channel; cover = latest real photo.
+// Pictures for club stories: a freely licensed photo of the star named in the headline.
+async function clubPhotos(items) {
+  const used = new Set();
+  return Promise.all(items.map(async (n) => {
+    const id = starIn(n.title);
+    const star = id && await within(findStar(id).catch(() => null), 1500, null);
+    return star ? (await withPhotos([n], star, used))[0] : n;
+  }));
+}
+// Hot Now clubs – each club is a live news channel.
 app.get('/api/clubs', wrap(async (req) => {
-  const tag = industryTag(validIndustry(req.query.industry));
-  return Promise.all(CLUBS.map(async (c) => {
-    const items = await news(c.query(tag), 12);
-    let cover = items.find((i) => i.image)?.image;
-    if (!cover) cover = (await news(`${tag} film ${c.title}`, 12)).find((i) => i.image)?.image;
-    if (!cover) cover = (await news(`${tag} cinema`, 12)).find((i) => i.image)?.image || null;
-    return { key: c.key, title: c.title, cover, count: items.length, latest: items[0] || null };
+  const industry = validIndustry(req.query.industry), tag = industryTag(industry);
+  const top = (await within(starsFor(industry, 'global').catch(() => []), 3000, [])).slice(0, CLUBS.length);
+  return Promise.all(CLUBS.map(async (c, i) => {
+    const items = await clubNews(c.key, c.query(tag), industry);
+    // Cover: a freely licensed photo of one of the industry's top stars (a different star per club).
+    const photos = top[i] ? await within(starPhotos(top[i]).catch(() => []), 2500, []) : [];
+    const pic = photos[i % (photos.length || 1)];
+    return { key: c.key, title: c.title, cover: pic?.url || top[i]?.image || null, credit: pic ? { by: pic.credit, license: pic.license, page: pic.page } : photoCredit(top[i]?.image), count: items.length, latest: items[0] || null };
   }));
 }));
 
 app.get('/api/clubs/:key', wrap(async (req) => {
   const c = CLUBS.find((x) => x.key === req.params.key);
   if (!c) throw new Error('Unknown club');
-  const tag = industryTag(validIndustry(req.query.industry));
-  return { key: c.key, title: c.title, items: await news(c.query(tag), 20) };
+  const industry = validIndustry(req.query.industry);
+  return { key: c.key, title: c.title, items: await clubPhotos(await clubNews(c.key, c.query(industryTag(industry)), industry, 20)) };
 }));
 
 app.get('/api/movies', wrap(async (req) => {
@@ -342,5 +365,6 @@ if (!process.env.VERCEL) app.listen(PORT, () => {
   console.log(`StarLoop API on http://localhost:${PORT}`);
   // Warm the caches so the first page load is fast.
   outletItems().catch(() => {});
+  warmWire();
   Promise.allSettled(INDUSTRY_IDS.map((id) => industryStars(id, 'global'))).then(() => console.log('Live star data warmed'));
 });

@@ -35,6 +35,7 @@ const FanProfile = page(() => import('./pages/FanProfile.jsx'));
 const Party = page(() => import('./pages/Party.jsx'));
 const Admin = page(() => import('./pages/Admin.jsx'));
 const NewsPage = page(() => import('./pages/NewsPage.jsx'));
+const CreditsPage = page(() => import('./pages/CreditsPage.jsx'));
 const ResetPassword = page(() => import('./pages/ResetPassword.jsx'));
 const Leaders = page(() => import('./pages/Leaders.jsx'));
 const Film = page(() => import('./pages/Film.jsx'));
@@ -93,6 +94,7 @@ export default function App() {
             <Route path="/party/:id" element={<Party />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="/news/:id" element={<NewsPage />} />
+            <Route path="/credits" element={<CreditsPage />} />
             <Route path="/reset" element={<ResetPassword />} />
             <Route path="/verify" element={<Verify />} />
             <Route path="/terms" element={<Terms />} />

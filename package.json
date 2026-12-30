@@ -11,6 +11,7 @@
     "start": "vite build && node server/index.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@capacitor-firebase/authentication": "^8.7.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.1.0",

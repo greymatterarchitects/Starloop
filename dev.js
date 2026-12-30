@@ -5,6 +5,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+try { process.loadEnvFile(path.join(path.dirname(fileURLToPath(import.meta.url)), '.env')); } catch { /* no .env: fine */ } // optional news keys
 const root = path.dirname(fileURLToPath(import.meta.url));
 const node = process.execPath;
 const webPort = process.env.PORT || '5280';

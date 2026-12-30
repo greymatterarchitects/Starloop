@@ -448,3 +448,22 @@ html.is-app .loc-chip { display: none !important; }
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
+
+.photo-credit { display: block; margin-top: 4px; font: 500 10.5px/1.4 var(--sans); color: #6a5b7a; }
+.news-page .photo-credit { margin: -8px 4px 10px; }
+.apost__media > img, .news-page__photo img { object-position: center 8%; } /* keep faces in view on tall photos */
+.credits__find { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 11px 14px; border-radius: 14px; border: 1px solid #d9cdea; font: 500 16px var(--sans); }
+.credits__list { list-style: none; margin: 0; padding: 0; }
+.credits__list li { padding: 9px 0; border-bottom: 1px solid #ece4f5; }
+.credits__list small { display: block; color: #6a5b7a; }
+.legal section a { text-decoration: underline; }
+
+/* News briefs and official videos */
+.apost__brief { margin: 4px 0 6px; font-weight: 400; opacity: .82; }
+.news-page__by { margin: -4px 0 14px; font-size: 12px; opacity: .65; }
+.club-bio__src { display: block; margin: -8px auto 12px; }
+.yt { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #000; }
+.yt iframe, .yt__poster, .yt__poster img { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; }
+.yt__poster { background: none; cursor: pointer; }
+.yt__poster img { object-fit: cover; }
+.yt__play { position: absolute; inset: 0; margin: auto; width: 58px; height: 58px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .62); color: #fff; }

@@ -3,7 +3,7 @@
 // "portrait / photoshoot / promo" images, avoids busy event shots, then measures each candidate's
 // edges and favours the lightest, most even (studio-like) background.
 import sharp from 'sharp';
-import { cached, getJson, limiter } from './util.js';
+import { cached, getJson, limiter, within } from './util.js';
 
 const DAY = 24 * 3600_000;
 const UA = { 'User-Agent': 'StarLoop/1.0 (local development app)' };
@@ -38,7 +38,10 @@ async function candidates(category, main) {
     const j = await lim(() => getJson(`https://commons.wikimedia.org/w/api.php?${p}`, UA));
     files.push(...Object.values(j.query?.pages || {}).map((f) => ({ ...f, isMain: true })));
   }
-  return files.map((f) => {
+  return files.map(toFile).filter(Boolean);
+}
+
+function toFile(f) {
     const ii = f.imageinfo?.[0];
     if (!ii) return null;
     const meta = ii.extmetadata || {};
@@ -48,7 +51,6 @@ async function candidates(category, main) {
       credit: strip(meta.Artist?.value) || 'Wikimedia Commons', license: meta.LicenseShortName?.value || '',
       page: ii.descriptionurl,
     };
-  }).filter(Boolean);
 }
 
 function textScore(c) {
@@ -105,5 +107,58 @@ export async function bestPortrait(star) {
     } catch {
       return null;
     }
+  });
+}
+
+// Not for a news card: politics, children and family, funerals, places of worship.
+const PRIVATE = /minister|president|governor|modi\b|politic|election|campaign|roadshow|parliament|oath|party (office|meet)|daughter|\bsons?\b|\bkids?\b|child|\bbaby|wife|husband|family|mother|father|parents|funeral|condolence|temple|statue|wax|tussaud|janasena|cutout|grave|house|bungalow|hand ?prints?/i;
+// More than one person in the picture.
+const GROUP = /\b(and|with|meets?|along|wishes|conferring|presenting|giving|cast|team)\b|&|,\s*[A-Z][a-z]+ [A-Z][a-z]+/;
+const nameParts = (star) => String(star.fullName || star.name || '').toLowerCase().normalize('NFD').replace(/[^a-z ]/g, ' ').split(/\s+/).filter((w) => w.length > 2);
+
+/** Up to 24 different free photos of a star, best first: [{ url, credit, license, page }]. Cached for a week. */
+export async function starPhotos(star) {
+  if (!star?.qid) return [];
+  return cached(`photos:v4:${star.qid}`, 7 * DAY, async () => {
+    const { category, main } = await commonsCategory(star.qid);
+    const depicts = new URLSearchParams({
+      action: 'query', format: 'json', generator: 'search', gsrsearch: `haswbstatement:P180=${star.qid} filetype:bitmap`, gsrnamespace: '6', gsrlimit: '50',
+      prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '480', iiextmetadatafilter: 'Artist|LicenseShortName|ImageDescription|Categories',
+    });
+    // Bollywood Hungama's own event photos (CC BY 3.0), checked by Commons reviewers.
+    const hungama = new URLSearchParams(depicts);
+    hungama.set('gsrsearch', `"${star.fullName || star.name}" hastemplate:BollywoodHungama filetype:bitmap`);
+    const search = (p) => lim(() => getJson(`https://commons.wikimedia.org/w/api.php?${p}`, UA)).then((j) => Object.values(j.query?.pages || {}).map(toFile).filter(Boolean)).catch(() => []);
+    const [own, tagged, events] = await Promise.all([candidates(category, main), search(depicts), search(hungama)]);
+    const words = nameParts(star), seen = new Set();
+    const named = (c) => { const t = c.title.toLowerCase().normalize('NFD').replace(/[^a-z]+/g, ' '); return words.some((w) => t.includes(w)); };
+    const good = [...own, ...tagged, ...events]
+      .filter((c) => c.thumb && c.license && !seen.has(c.title) && seen.add(c.title))
+      // Only files named after the star: group shots, places and film stills in the same category are left out.
+      .filter((c) => (c.isMain || named(c)) && c.h / c.w > 0.6 && textScore(c) > -50 && !PRIVATE.test(plainTitle(c)))
+      .sort((a, b) => textScore(b) - textScore(a));
+    // Solo photos first; photos with co-stars only fill up a small gallery.
+    const solo = good.filter((c) => !GROUP.test(plainTitle(c)));
+    return [...solo, ...good.filter((c) => !solo.includes(c)).slice(0, Math.max(0, 8 - solo.length))].slice(0, 24)
+      .map((c) => ({ url: c.thumb.split('?')[0], credit: c.credit.slice(0, 80), license: c.license, page: c.page }));
+  });
+}
+
+const plainTitle = (c) => c.title.replace(/^File:/, '').replace(/[_-]+/g, ' ');
+const hash = (s) => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+/** Gives every story its own photo of the star. The choice looks random but stays the same for a story, and
+ *  photos only repeat once all of the star's photos are used. `used` is shared by the stories of one page. */
+export async function withPhotos(items, star, used = new Set()) {
+  const photos = items.length ? await within(starPhotos(star).catch(() => []), 2500, []) : [];
+  if (!photos.length) return items;
+  let mine = new Set();
+  return items.map((n) => {
+    if (mine.size >= photos.length) mine = new Set();
+    const start = hash(n.url || n.title) % photos.length;
+    let pick = null;
+    for (let k = 0; k < photos.length && !pick; k++) { const p = photos[(start + k) % photos.length]; if (!mine.has(p.url) && !used.has(p.url)) pick = p; }
+    pick ||= photos.find((p) => !mine.has(p.url)) || photos[start];
+    mine.add(pick.url); used.add(pick.url);
+    return { ...n, photo: { url: pick.url, credit: { by: pick.credit, license: pick.license, page: pick.page } } };
   });
 }

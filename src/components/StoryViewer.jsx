@@ -26,8 +26,8 @@ const DURATION = 6000;
 function StoryViewer({ star, onClose }) {
   const nav = useNavigate();
   const q = star.newsQuery || star.fullName || star.name;
-  const { data, loading, error } = useApi(`/api/news?q=${encodeURIComponent(q)}&limit=12&name=${encodeURIComponent(star.fullName || star.name)}`);
-  const items = data || [];
+  const { data, loading, error } = useApi(`/api/news?q=${encodeURIComponent(q)}&limit=12&name=${encodeURIComponent(star.fullName || star.name)}${star.id ? `&star=${encodeURIComponent(star.id)}` : ''}`);
+  const items = (data || []).filter((n) => !n.video); // videos play in the feed, not in timed stories
   const [i, setI] = useState(0);
   const [progress, setProgress] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -71,7 +71,7 @@ function StoryViewer({ star, onClose }) {
   };
 
   const item = items[i];
-  const bg = item?.image || star.imageOriginal || star.image;
+  const bg = item?.image || item?.photo?.url || star.imageOriginal || star.image;
   const toggleFollow = () =>
     setFollows((f) => (following ? f.filter((x) => x.id !== (star.id || star.name)) : [...f, { id: star.id || star.name, name: star.name, image: star.image, newsQuery: q }]));
 

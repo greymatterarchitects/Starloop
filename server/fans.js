@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { DATA_DIR } from './paths.js';
 import { redis, storageKind, turso } from './storage.js';
 import { findStar, industryStars, allStars } from './wiki.js';
-import { news } from './news.js';
+import { news, videosOf } from './news.js';
+import { withPhotos } from './commons.js';
+import { photoCredit } from './credits.js';
 import { birthdays, daysToBirthday, nextRelease, starFacts } from './facts.js';
 import { publish, recent, scrub, stream, online } from './bus.js';
 import { handleUpload } from '@vercel/blob/client';
@@ -1266,10 +1268,10 @@ fanRouter.get('/feed', route(async (req) => {
     const list = BATTLE_INDUSTRIES.includes(industry) ? await industryStars(industry, 'global') : await allStars('global');
     stars = list.slice(0, 6).map((s) => ({ s, reason: null }));
   }
-  const pickStar = (s) => ({ id: s.id, name: s.name, fullName: s.fullName, image: s.image, industry: s.industry, role: s.role });
+  const pickStar = (s) => ({ id: s.id, name: s.name, fullName: s.fullName, image: s.image, credit: photoCredit(s.image), industry: s.industry, role: s.role });
   const newsItems = (await Promise.all(stars.map(async ({ s, reason }) => {
     const items = await news(s.newsQuery, 12, [s.fullName, s.name]).catch(() => []);
-    return [...items.filter((n) => n.image), ...items.filter((n) => !n.image)].slice(0, personal ? 4 : 3)
+    return [...await videosOf([s.fullName, s.name], 1), ...await withPhotos(items.slice(0, personal ? 4 : 3), s)]
       .map((n) => ({ type: 'news', key: n.url, at: n.publishedAt, ...n, star: pickStar(s), following: followSet.has(s.id), reason }));
   }))).flat();
   const starIds = new Set(stars.map((x) => x.s.id));

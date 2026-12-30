@@ -41,7 +41,7 @@ export default function StarClub() {
   const s = star.data;
   const [club, reload] = useFanData(`/api/fans/club/${enc(id)}`, [fan.id]);
   useEffect(() => { const t = setInterval(reload, 20000); return () => clearInterval(t); }, [reload]);
-  const news = useApi(s ? `/api/news?q=${enc(s.newsQuery)}&name=${enc(s.fullName)}&alias=${enc(s.name)}&limit=24` : null);
+  const news = useApi(s ? `/api/news?q=${enc(s.newsQuery)}&name=${enc(s.fullName)}&alias=${enc(s.name)}&limit=24&star=${enc(s.id)}` : null);
   const [tab, setTab] = useState('all');
   const [composer, setComposer] = useState(false);
   const [composerKind, setComposerKind] = useState('post');
@@ -69,7 +69,7 @@ export default function StarClub() {
   const rating = s ? Math.max(1, Math.min(5, Math.round(s.score / 2))) : 0;
   const handle = s ? `${s.name} Fan Club` : '';
   const fanPosts = club?.posts || [];
-  const starCard = s ? { id: s.id, name: s.name, fullName: s.fullName, image: s.image, industry: s.industry, role: s.role } : null;
+  const starCard = s ? { id: s.id, name: s.name, fullName: s.fullName, image: s.image, credit: s.credit, industry: s.industry, role: s.role } : null;
   // Backup to the server's de-duplication: one card per link and per headline.
   const seenNews = new Set();
   const newsPosts = (news.data || []).filter((n) => { const h = String(n.title || '').toLowerCase().replace(/\W+/g, ' ').trim(); if (seenNews.has(n.url) || seenNews.has(h)) return false; seenNews.add(n.url); seenNews.add(h); return true; })
@@ -99,6 +99,7 @@ export default function StarClub() {
         {s && <p className="club-role">{s.role} · {s.industryLabel}</p>}
         {club?.champion && <p className="champion"><Trophy size={13} /> Battle champion · beat {club.champion.against} last week</p>}
         <p className="club-bio">{s ? s.bio || s.description : <Skel h={30} />}</p>
+        {s?.bio && s.wikiUrl && <a className="photo-credit club-bio__src" href={s.wikiUrl} target="_blank" rel="noopener noreferrer">Bio: Wikipedia · CC BY-SA 4.0</a>}
         {s && <p className="club-disclaimer">Unofficial Fan Club · Community-run and not affiliated with or endorsed by {s.fullName || s.name}.</p>}
         <div className="club-actions">
           <button className={`club-btn club-btn--primary ${club?.following ? 'is-on' : ''}`} onClick={toggleFollow}>{club?.following ? t('Following') : t('Follow')}</button>

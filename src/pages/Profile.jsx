@@ -65,7 +65,7 @@ export default function Profile() {
       <InstallPrompt compact />
       <AccountSecurity fan={fan} acct={acct} onChange={loadAcct} />
       {fan.registered && <DeleteAccount acct={acct} />}
-      <p className="legal__links" style={{ textAlign: 'center' }}><Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link></p>
+      <p className="legal__links" style={{ textAlign: 'center' }}><Link to="/terms">Terms</Link> · <Link to="/privacy">Privacy</Link> · <Link to="/credits">Sources and credits</Link></p>
       {auth && <AuthSheet fan={fan} onClose={() => setAuth(false)} onDone={() => setAuth(false)} />}
 
       <BottomNavHome />
