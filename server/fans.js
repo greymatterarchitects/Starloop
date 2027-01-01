@@ -1499,7 +1499,9 @@ const REDEEM = {
 };
 const STAR_LABEL = { checkin: 'Daily check-in', vote: 'Voted in Star vs Star', comment: 'First comment on a post', post: 'Posted', share: 'Shared', prediction: 'Correct prediction', quiz: 'Perfect quiz', streak: '7-day streak bonus', referFirst: 'First friend joined', refer2: '2nd friend joined', refer3: '3rd friend joined', referNext: 'Friend joined', redeem: 'Redeemed', refund: 'Redemption refunded' };
 const wallet = (uid) => ((db.wallets ||= {})[uid] ||= { balance: 0, ledger: [], streak: 0, lastCheckin: null });
-const redeemOpen = () => todayIST() <= REDEEM.until;
+// Payouts are paused for Google Play review; fans keep earning Stars. To resume, set STARLOOP_REDEEM_PAUSED=false (and a later STARLOOP_REDEEM_UNTIL).
+const REDEEM_PAUSED = process.env.STARLOOP_REDEEM_PAUSED !== 'false';
+const redeemOpen = () => !REDEEM_PAUSED && todayIST() <= REDEEM.until;
 
 function addStars(uid, kind, amount, note = '') {
   const w = wallet(uid);
@@ -1594,6 +1596,7 @@ fanRouter.post('/stars/visit', route(async (req) => {
 
 fanRouter.post('/stars/redeem', route((req) => {
   const uid = authed(req), w = wallet(uid);
+  need(!REDEEM_PAUSED, 'Redemptions are paused for now. Your Stars are safe');
   need(emailOk(uid), 'Confirm your email first (check your inbox, or resend from Profile)');
   need(Date.now() - new Date(db.users[uid].createdAt).getTime() > 3 * 864e5, 'Accounts can redeem 3 days after joining');
   need(redeemOpen(), 'This offer has ended');

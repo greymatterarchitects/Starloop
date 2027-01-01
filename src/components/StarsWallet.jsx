@@ -37,10 +37,12 @@ export default function StarsWallet({ fan }) {
         <span>{t('Stars')}</span>
         {w.streak > 1 && <em><Flame size={13} /> {t('{n}-day streak', { n: w.streak })}</em>}
       </div>
-      <div className="wallet__goal">
-        <span className="bday__bar"><i style={{ width: `${pct}%` }} /></span>
-        <small>{t('{s} Stars = ₹{r} to your UPI', { s: w.offer.stars.toLocaleString('en-IN'), r: w.offer.rupees })}{w.offer.perFanMonth ? ` · up to ${w.offer.perFanMonth}× a month` : ''}</small>
-      </div>
+      {w.offer.open && (
+        <div className="wallet__goal">
+          <span className="bday__bar"><i style={{ width: `${pct}%` }} /></span>
+          <small>{t('{s} Stars = ₹{r} to your UPI', { s: w.offer.stars.toLocaleString('en-IN'), r: w.offer.rupees })}{w.offer.perFanMonth ? ` · up to ${w.offer.perFanMonth}× a month` : ''}</small>
+        </div>
+      )}
 
       <div className="wallet__actions">
         <button type="button" className="club-btn club-btn--primary" disabled={busy || w.checkedInToday} onClick={() => act(() => fanPost('/api/fans/stars/checkin'))}>
