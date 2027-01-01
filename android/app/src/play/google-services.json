@@ -1,0 +1,100 @@
+{
+  "project_info": {
+    "project_number": "812092585492",
+    "project_id": "starloop-ce1b1",
+    "storage_bucket": "starloop-ce1b1.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:812092585492:android:de0edb094e62d4f615d901",
+        "android_client_info": {
+          "package_name": "com.neoverselabs.starloop"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "812092585492-l4r9nmp3bdqilqrthgsi57pr9srefk1e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.neoverselabs.starloop",
+            "certificate_hash": "d1e9f0b7430408c50ea35033d10f440c9b471eeb"
+          }
+        },
+        {
+          "client_id": "812092585492-gla9e8k1a8e6fvbg883ecmqnb87qc1tc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYsq9DFC0L6kUY_Cp85uP0DTDwmp3PzpI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "812092585492-gla9e8k1a8e6fvbg883ecmqnb87qc1tc.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:812092585492:android:26e037101269e4b915d901",
+        "android_client_info": {
+          "package_name": "com.neoverselabs.starloop.staging"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "812092585492-bqb7ah00l3rtaqfapbmu78b45rgfgj1q.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.neoverselabs.starloop.staging",
+            "certificate_hash": "93ead8a62eb52c64c4b4cd5a4be5dfb2a4c6e0bd"
+          }
+        },
+        {
+          "client_id": "812092585492-enbs0ocpkmcsgka18g72i5hunspr6kfg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.neoverselabs.starloop.staging",
+            "certificate_hash": "777144ee015f05870374575d7dd5fb7777dbb7dc"
+          }
+        },
+        {
+          "client_id": "812092585492-scaerfekrtb816uu48be8vmctnmhs8dc.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.neoverselabs.starloop.staging",
+            "certificate_hash": "2e710e50132847d4bb8b12db9460f294ea22260c"
+          }
+        },
+        {
+          "client_id": "812092585492-gla9e8k1a8e6fvbg883ecmqnb87qc1tc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAYsq9DFC0L6kUY_Cp85uP0DTDwmp3PzpI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "812092585492-gla9e8k1a8e6fvbg883ecmqnb87qc1tc.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

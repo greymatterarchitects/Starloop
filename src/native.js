@@ -4,7 +4,7 @@
 import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 
 const NATIVE = Capacitor.isNativePlatform();
-export const SITE = (import.meta.env.VITE_SITE_URL || 'https://starloop-theta.vercel.app').replace(/\/$/, '');
+export const SITE = (import.meta.env.VITE_SITE_URL || 'https://www.starloopapp.in').replace(/\/$/, '');
 const PUBLIC_SITE = (import.meta.env.VITE_PUBLIC_SITE_URL || SITE).replace(/\/$/, '');
 /** Origin to use in links people share (and for API calls inside the app). */
 globalThis.SITE_ORIGIN = NATIVE ? SITE : location.origin;
